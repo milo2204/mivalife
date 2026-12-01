@@ -1,0 +1,486 @@
+/* ================================================================
+   MIVA LIFE: site styles
+   Layout, top to bottom:
+     header + hero ......... beige, barre photo on the right
+     classes ............... dark olive, beige cards
+     "Try your first class"  beige, white form fields
+     footer ................ dark olive
+   ================================================================ */
+
+:root {
+  /* Brand palette */
+  --olive-dark: #252a16;
+  --olive: #78831e;
+  --black: #1a1a1a;
+  --beige: #f6f1e8;
+  --gray: #808080;
+  --white: #ffffff; /* form fields only */
+
+  /* Built from the palette */
+  --olive-line: linear-gradient(90deg, var(--olive-dark) 0%, var(--olive) 100%);
+  --error-on-dark: #ff8a80;
+  --error-on-light: #b3261e;
+
+  --radius: 14px;
+  --serif: "Fraunces", Georgia, serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--black);
+  background: var(--beige);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  line-height: 1.1;
+  margin: 0 0 0.5em;
+}
+h1 {
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  color: var(--black);
+}
+h1 em {
+  color: var(--olive);
+}
+h2 {
+  font-size: clamp(1.9rem, 3.5vw, 2.6rem);
+  color: var(--olive-dark);
+}
+h3 {
+  font-size: 1.45rem;
+  color: var(--black);
+}
+
+a {
+  color: inherit;
+}
+
+.container {
+  width: min(1120px, 100% - 40px);
+  margin-inline: auto;
+}
+
+.muted {
+  color: var(--olive-dark);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-block;
+  padding: 0.8em 1.5em;
+  border: 2px solid var(--olive);
+  border-radius: 999px;
+  background: var(--olive-dark);
+  color: var(--beige);
+  font: 600 1rem var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+.btn:hover {
+  background: var(--olive);
+  color: var(--black);
+  transform: translateY(-1px);
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+.btn--ghost {
+  background: transparent;
+  border-color: var(--olive-dark);
+  color: var(--black);
+}
+.btn--ghost:hover {
+  background: rgba(120, 131, 30, 0.12);
+  border-color: var(--olive);
+  color: var(--olive-dark);
+}
+.btn--small {
+  padding: 0.45em 1.1em;
+  font-size: 0.9rem;
+}
+
+/* ---------- Header ---------- */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: rgba(246, 241, 232, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(37, 42, 22, 0.25);
+  color: var(--black);
+}
+.header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 68px;
+}
+.logo {
+  font: 700 1.6rem var(--serif);
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  color: var(--olive);
+}
+.logo--small {
+  font-size: 1.3rem;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.nav > a:not(.btn) {
+  text-decoration: none;
+  font-weight: 500;
+  color: var(--black);
+}
+.nav > a:not(.btn):hover {
+  color: var(--olive);
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(72px, 12vw, 150px) 0 clamp(64px, 10vw, 120px);
+  background:
+    radial-gradient(ellipse 60% 75% at 88% 15%, rgba(120, 131, 30, 0.18) 0, transparent 60%),
+    radial-gradient(ellipse 55% 65% at 5% 100%, rgba(37, 42, 22, 0.08) 0, transparent 65%),
+    var(--beige);
+  color: var(--black);
+}
+/* Olive line along the bottom of the hero, above the photo */
+.hero::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  height: 4px;
+  background: var(--olive-line);
+}
+.hero__text {
+  position: relative;
+  z-index: 2;
+  max-width: 600px;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 1em;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--black);
+}
+.eyebrow::before {
+  content: "";
+  width: 32px;
+  height: 2px;
+  background: var(--olive);
+}
+.hero__lead {
+  max-width: 560px;
+  font-size: 1.15rem;
+  color: var(--olive-dark);
+}
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+/* Barre photo: full height on the right, fading into the beige */
+.hero__media {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 42%;
+  margin: 0;
+}
+.hero__media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 85%;
+}
+.hero__media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--beige) 0%, rgba(246, 241, 232, 0.75) 14%, rgba(246, 241, 232, 0) 42%),
+    linear-gradient(0deg, rgba(37, 42, 22, 0.55) 0%, rgba(37, 42, 22, 0) 38%);
+}
+
+/* ---------- Sections ---------- */
+.section {
+  padding: 84px 0;
+}
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+/* ---------- Classes: dark olive ---------- */
+#classes {
+  background: var(--olive-dark);
+  color: var(--beige);
+}
+#classes h2,
+#classes .muted {
+  color: var(--beige);
+}
+#classes .notice--error {
+  color: var(--error-on-dark);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  padding: 0.4em 1em;
+  border: 1px solid var(--gray);
+  border-radius: 999px;
+  background: transparent;
+  font: 500 0.9rem var(--sans);
+  color: var(--beige);
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--olive);
+}
+.chip--active {
+  background: var(--olive);
+  border-color: var(--olive);
+  color: var(--black);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 26px 26px;
+  background: var(--beige);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  color: var(--black);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: var(--olive-line);
+}
+.card:hover {
+  transform: translateY(-3px);
+  border-color: var(--olive);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+.card p {
+  margin: 0 0 16px;
+  color: var(--black);
+}
+.card .card__category {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--olive-dark);
+}
+.card__meta {
+  display: flex;
+  gap: 28px;
+  margin: auto 0 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
+  font-size: 0.9rem;
+}
+.card__meta dt {
+  color: var(--olive-dark);
+  opacity: 0.85;
+}
+.card__meta dd {
+  margin: 0;
+  font-weight: 600;
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slots li {
+  padding: 0.25em 0.75em;
+  border-radius: 8px;
+  background: var(--olive-dark);
+  color: var(--beige);
+  font-size: 0.85rem;
+}
+
+/* ---------- "Try your first class": beige ---------- */
+.section--tinted {
+  background:
+    radial-gradient(ellipse 50% 80% at 0% 0%, rgba(120, 131, 30, 0.12) 0, transparent 60%),
+    var(--beige);
+  color: var(--black);
+}
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 48px;
+}
+.form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.form input,
+.form select,
+.form textarea {
+  padding: 0.7em 0.85em;
+  border: 1px solid var(--gray);
+  border-radius: 10px;
+  background: var(--white);
+  font: 400 1rem var(--sans);
+  color: var(--black);
+}
+.form input:focus,
+.form select:focus,
+.form textarea:focus {
+  outline: 2px solid var(--olive-dark);
+  outline-offset: 1px;
+  border-color: var(--olive-dark);
+}
+.form__full {
+  grid-column: 1 / -1;
+}
+.form__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.notice {
+  margin: 0;
+  font-weight: 500;
+}
+.notice--ok {
+  color: var(--olive-dark);
+}
+.notice--ok::before {
+  content: "✓ ";
+  font-weight: 700;
+}
+.notice--error {
+  color: var(--error-on-light);
+}
+
+/* ---------- Footer: dark olive ---------- */
+.footer {
+  padding: 28px 0;
+  background: var(--olive-dark);
+  border-top: 4px solid var(--olive);
+  font-size: 0.95rem;
+  color: var(--beige);
+}
+.footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------- Small screens ---------- */
+@media (max-width: 860px) {
+  .hero {
+    padding-bottom: 0;
+  }
+  .hero__media {
+    position: relative;
+    width: auto;
+    height: 460px;
+    margin: 40px -20px 0;
+  }
+  .hero__media img {
+    object-position: 50% 80%;
+  }
+  .hero__media::after {
+    background:
+      linear-gradient(180deg, var(--beige) 0%, rgba(246, 241, 232, 0) 35%),
+      linear-gradient(0deg, rgba(37, 42, 22, 0.55) 0%, rgba(37, 42, 22, 0) 40%);
+  }
+}
+
+@media (max-width: 760px) {
+  .contact,
+  .form {
+    grid-template-columns: 1fr;
+  }
+  .nav > a:not(.btn) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn,
+  .card {
+    transition: none;
+  }
+}
