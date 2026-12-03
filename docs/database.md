@@ -22,22 +22,539 @@ erDiagram
 
 | Table | Entity | What it holds |
 |---|---|---|
-| `class_category` | `ClassCategory` | Groups shown as website filters ("Barre & Ballet", "Latin & Urban") |
-| `dance_class` | `DanceClassEntity` | A class style; `slug` is the id the API uses (`/api/classes/bachata`) |
-| `instructor` | `Instructor` | People who teach |
-| `class_schedule` | `ClassSchedule` | Weekly recurring slot and its usual instructor; `day_of_week` 1 = Monday ... 7 = Sunday |
-| `class_session` | `ClassSession` | One dated class, the thing students book; one-off workshops have no schedule |
-| `student` | `Student` | Students, with emergency contact and waiver date |
-| `booking` | `Booking` | A student's spot in a session (also the waitlist) |
-| `inquiry` | `InquiryEntity` | Contact-form messages from the website |
+| [`class_category`](#class_category) | `ClassCategory` | Groups shown as website filters ("Barre & Ballet", "Latin & Urban") |
+| [`dance_class`](#dance_class) | `DanceClassEntity` | A class style; `slug` is the id the API uses (`/api/classes/bachata`) |
+| [`instructor`](#instructor) | `Instructor` | People who teach |
+| [`class_schedule`](#class_schedule) | `ClassSchedule` | Weekly recurring slot and its usual instructor |
+| [`class_session`](#class_session) | `ClassSession` | One dated class, the thing students book |
+| [`student`](#student) | `Student` | Students, with emergency contact and waiver date |
+| [`booking`](#booking) | `Booking` | A student's spot in a session (also the waitlist) |
+| [`inquiry`](#inquiry) | `InquiryEntity` | Contact-form messages from the website |
+
+## Running the queries
+
+```bash
+# On your laptop
+psql -h localhost -U miva -d miva
+
+# On the server
+sudo -u postgres psql miva
+```
+
+Notes that apply to every table:
+
+- `id` columns are filled in automatically; never insert them yourself.
+- The examples find rows by a readable key (a class `slug`, a student `email`) instead of an `id`,
+  so you can run them as they are.
+- Times are stored in UTC (`TIMESTAMP WITH TIME ZONE`). The examples write and read them in the
+  studio's time zone with `AT TIME ZONE 'America/New_York'`.
+- **Deleting:** rows that other tables point to can't be deleted (the database refuses, which
+  protects your history). For classes, instructors and time slots, set `active = false` instead;
+  the website stops showing them. Delete only test rows or rows nothing refers to.
+- To try an example without keeping the result, wrap it in `BEGIN;` ... `ROLLBACK;`.
+
+---
+
+## class_category
+
+Groups of classes shown as filters on the website.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `slug` | VARCHAR(60) | yes | | Unique short key, e.g. `latin-urban` |
+| `name` | VARCHAR(100) | yes | | Shown on the website, e.g. `Latin & Urban` |
+| `sort_order` | INTEGER | yes | `0` | Order of the filter buttons (lowest first) |
+
+```sql
+-- Create
+INSERT INTO class_category (slug, name, sort_order)
+VALUES ('workshops', 'Workshops', 3);
+
+-- Read: all categories in display order
+SELECT id, slug, name, sort_order
+FROM class_category
+ORDER BY sort_order;
+
+-- Read: categories with how many active classes each has
+SELECT cc.name, count(dc.id) AS active_classes
+FROM class_category cc
+LEFT JOIN dance_class dc ON dc.category_id = cc.id AND dc.active
+GROUP BY cc.name, cc.sort_order
+ORDER BY cc.sort_order;
+
+-- Update
+UPDATE class_category
+SET name = 'Workshops & Events', sort_order = 4
+WHERE slug = 'workshops';
+
+-- Delete (only works while no class uses the category)
+DELETE FROM class_category
+WHERE slug = 'workshops';
+```
+
+---
+
+## dance_class
+
+A class style the studio teaches. The website shows every class with `active = true`.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `slug` | VARCHAR(60) | yes | | Unique; the id the API and website use, e.g. `bachata` |
+| `name` | VARCHAR(100) | yes | | e.g. `Bachata` |
+| `category_id` | BIGINT | yes | | Points to `class_category.id` |
+| `description` | VARCHAR(1000) | yes | | One or two sentences for the website |
+| `level` | VARCHAR(60) | yes | | Free text, e.g. `All levels`, `Beginner` |
+| `duration_min` | INTEGER | yes | | Length in minutes; must be greater than 0 |
+| `default_capacity` | INTEGER | yes | `20` | Students per session unless a slot says otherwise; greater than 0 |
+| `active` | BOOLEAN | yes | `true` | `false` hides the class from the website |
+| `sort_order` | INTEGER | yes | `0` | Order on the website (lowest first) |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
+
+```sql
+-- Create
+INSERT INTO dance_class (slug, name, category_id, description, level, duration_min, default_capacity, sort_order)
+VALUES (
+    'salsa', 'Salsa',
+    (SELECT id FROM class_category WHERE slug = 'latin-urban'),
+    'On1 salsa basics: timing, turns and shines.',
+    'Beginner', 60, 16, 7
+);
+
+-- Read: classes as the website shows them, with their category
+SELECT dc.slug, dc.name, cc.name AS category, dc.level, dc.duration_min, dc.default_capacity
+FROM dance_class dc
+JOIN class_category cc ON cc.id = dc.category_id
+WHERE dc.active
+ORDER BY dc.sort_order;
+
+-- Read: one class with its current weekly time slots
+SELECT dc.name,
+       to_char(cs.start_time, 'HH12:MI AM') AS starts,
+       CASE cs.day_of_week WHEN 1 THEN 'Mon' WHEN 2 THEN 'Tue' WHEN 3 THEN 'Wed'
+            WHEN 4 THEN 'Thu' WHEN 5 THEN 'Fri' WHEN 6 THEN 'Sat' ELSE 'Sun' END AS day
+FROM dance_class dc
+JOIN class_schedule cs ON cs.dance_class_id = dc.id AND cs.active
+WHERE dc.slug = 'bachata'
+ORDER BY cs.day_of_week, cs.start_time;
+
+-- Update
+UPDATE dance_class
+SET description = 'On1 salsa: timing, turns, shines and partner work.',
+    level = 'Beginner to intermediate'
+WHERE slug = 'salsa';
+
+-- Update: hide a class from the website (preferred over deleting)
+UPDATE dance_class SET active = false WHERE slug = 'salsa';
+
+-- Delete (only works while the class has no time slots or sessions)
+DELETE FROM dance_class
+WHERE slug = 'salsa';
+```
+
+---
+
+## instructor
+
+People who teach. Linked to time slots (who usually teaches) and sessions (who teaches that day).
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `first_name` | VARCHAR(60) | yes | | |
+| `last_name` | VARCHAR(60) | yes | | |
+| `email` | VARCHAR(200) | no | | Unique when filled in |
+| `phone` | VARCHAR(30) | no | | |
+| `bio` | VARCHAR(2000) | no | | For a future "Meet the instructors" section |
+| `photo_url` | VARCHAR(500) | no | | e.g. `/instructors/miguel.jpg` |
+| `active` | BOOLEAN | yes | `true` | `false` for someone who no longer teaches |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
+
+```sql
+-- Create
+INSERT INTO instructor (first_name, last_name, email, phone, bio)
+VALUES ('Miguel', 'German', 'miguel@example.com', '407-555-0101',
+        'Co-founder of MIVA LIFE. Teaches Latin and urban styles.');
+
+-- Read: active instructors
+SELECT id, first_name || ' ' || last_name AS instructor, email, phone
+FROM instructor
+WHERE active
+ORDER BY first_name;
+
+-- Read: each instructor's weekly slots
+SELECT i.first_name || ' ' || i.last_name AS instructor, dc.name AS class,
+       cs.day_of_week, to_char(cs.start_time, 'HH12:MI AM') AS starts
+FROM instructor i
+JOIN class_schedule cs ON cs.instructor_id = i.id AND cs.active
+JOIN dance_class dc ON dc.id = cs.dance_class_id
+ORDER BY instructor, cs.day_of_week, cs.start_time;
+
+-- Update
+UPDATE instructor
+SET phone = '407-555-0199', photo_url = '/instructors/miguel.jpg'
+WHERE email = 'miguel@example.com';
+
+-- Update: stop listing someone (preferred over deleting)
+UPDATE instructor SET active = false WHERE email = 'miguel@example.com';
+
+-- Delete (only works while no time slot or session refers to them)
+DELETE FROM instructor
+WHERE email = 'miguel@example.com';
+```
+
+---
+
+## class_schedule
+
+A weekly recurring time slot, e.g. "Bachata, Tuesdays 7:30 PM". The website lists the slots that
+are active and whose dates include today.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `dance_class_id` | BIGINT | yes | | Points to `dance_class.id` |
+| `instructor_id` | BIGINT | no | | Points to `instructor.id`; who usually teaches it |
+| `day_of_week` | INTEGER | yes | | 1 = Monday ... 7 = Sunday |
+| `start_time` | TIME | yes | | Local studio time, e.g. `19:30` |
+| `duration_min` | INTEGER | no | | Empty = use the class's `duration_min` |
+| `capacity` | INTEGER | no | | Empty = use the class's `default_capacity` |
+| `valid_from` | DATE | yes | today | First date the slot runs |
+| `valid_until` | DATE | no | | Last date; empty = no end. Can't be before `valid_from` |
+| `active` | BOOLEAN | yes | `true` | `false` removes the slot from the website |
+
+```sql
+-- Create: Bachata on Sundays at 4:00 PM, taught by Miguel, from January 2027
+INSERT INTO class_schedule (dance_class_id, instructor_id, day_of_week, start_time, valid_from)
+VALUES (
+    (SELECT id FROM dance_class WHERE slug = 'bachata'),
+    (SELECT id FROM instructor WHERE email = 'miguel@example.com'),
+    7, '16:00', DATE '2027-01-03'
+);
+
+-- Read: the full weekly timetable
+SELECT CASE cs.day_of_week WHEN 1 THEN 'Mon' WHEN 2 THEN 'Tue' WHEN 3 THEN 'Wed'
+            WHEN 4 THEN 'Thu' WHEN 5 THEN 'Fri' WHEN 6 THEN 'Sat' ELSE 'Sun' END AS day,
+       to_char(cs.start_time, 'HH12:MI AM') AS starts,
+       dc.name AS class,
+       COALESCE(cs.duration_min, dc.duration_min) AS minutes,
+       COALESCE(cs.capacity, dc.default_capacity) AS capacity,
+       COALESCE(i.first_name, '-') AS instructor
+FROM class_schedule cs
+JOIN dance_class dc ON dc.id = cs.dance_class_id
+LEFT JOIN instructor i ON i.id = cs.instructor_id
+WHERE cs.active
+  AND cs.valid_from <= CURRENT_DATE
+  AND (cs.valid_until IS NULL OR cs.valid_until >= CURRENT_DATE)
+ORDER BY cs.day_of_week, cs.start_time;
+
+-- Update: assign the instructor for all Bachata slots
+UPDATE class_schedule
+SET instructor_id = (SELECT id FROM instructor WHERE email = 'miguel@example.com')
+WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata');
+
+-- Update: move a slot to a new time
+UPDATE class_schedule
+SET start_time = '17:00'
+WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+  AND day_of_week = 7;
+
+-- Update: end a slot after a date (keeps its history; preferred over deleting)
+UPDATE class_schedule
+SET valid_until = DATE '2027-03-31'
+WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+  AND day_of_week = 7;
+
+-- Delete (only works while no session was created from the slot)
+DELETE FROM class_schedule
+WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+  AND day_of_week = 7;
+```
+
+---
+
+## class_session
+
+One dated occurrence of a class: what students book. Usually created from a weekly slot;
+`schedule_id` is empty for one-off events such as workshops.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `schedule_id` | BIGINT | no | | Points to `class_schedule.id`; empty for one-off sessions |
+| `dance_class_id` | BIGINT | yes | | Points to `dance_class.id` |
+| `instructor_id` | BIGINT | no | | Points to `instructor.id`; who teaches this particular day |
+| `starts_at` | TIMESTAMP WITH TIME ZONE | yes | | Stored in UTC |
+| `ends_at` | TIMESTAMP WITH TIME ZONE | yes | | Must be after `starts_at` |
+| `capacity` | INTEGER | yes | | Spots available; greater than 0 |
+| `status` | VARCHAR(20) | yes | `SCHEDULED` | `SCHEDULED`, `CANCELLED` or `COMPLETED` |
+| `notes` | VARCHAR(1000) | no | | e.g. "Substitute teacher" |
+
+The same slot can't have two sessions at the same start time.
+
+```sql
+-- Create: every session from the weekly slots for one week (Monday to Sunday).
+-- Safe to run twice: sessions that already exist are skipped.
+INSERT INTO class_session (schedule_id, dance_class_id, instructor_id, starts_at, ends_at, capacity)
+SELECT cs.id, cs.dance_class_id, cs.instructor_id,
+       (d.day + cs.start_time) AT TIME ZONE 'America/New_York',
+       (d.day + cs.start_time + make_interval(mins => COALESCE(cs.duration_min, dc.duration_min)))
+           AT TIME ZONE 'America/New_York',
+       COALESCE(cs.capacity, dc.default_capacity)
+FROM generate_series(DATE '2026-12-07', DATE '2026-12-13', INTERVAL '1 day') AS d(day)
+JOIN class_schedule cs ON cs.day_of_week = EXTRACT(ISODOW FROM d.day)
+                      AND cs.active
+                      AND cs.valid_from <= d.day::date
+                      AND (cs.valid_until IS NULL OR cs.valid_until >= d.day::date)
+JOIN dance_class dc ON dc.id = cs.dance_class_id AND dc.active
+ON CONFLICT (schedule_id, starts_at) DO NOTHING;
+
+-- Create: a one-off workshop
+INSERT INTO class_session (dance_class_id, instructor_id, starts_at, ends_at, capacity, notes)
+VALUES (
+    (SELECT id FROM dance_class WHERE slug = 'bachata'),
+    (SELECT id FROM instructor WHERE email = 'miguel@example.com'),
+    TIMESTAMPTZ '2026-12-19 14:00 America/New_York',
+    TIMESTAMPTZ '2026-12-19 16:00 America/New_York',
+    24, 'Holiday bachata workshop'
+);
+
+-- Read: one week's timetable with spots left
+SELECT to_char(s.starts_at AT TIME ZONE 'America/New_York', 'Dy Mon DD  HH12:MI AM') AS starts,
+       dc.name AS class,
+       COALESCE(i.first_name, '-') AS instructor,
+       s.status,
+       s.capacity - count(b.id) FILTER (WHERE b.status IN ('BOOKED', 'ATTENDED')) AS spots_left
+FROM class_session s
+JOIN dance_class dc ON dc.id = s.dance_class_id
+LEFT JOIN instructor i ON i.id = s.instructor_id
+LEFT JOIN booking b ON b.session_id = s.id
+WHERE s.starts_at >= TIMESTAMPTZ '2026-12-07 00:00 America/New_York'
+  AND s.starts_at <  TIMESTAMPTZ '2026-12-14 00:00 America/New_York'
+GROUP BY s.id, dc.name, i.first_name
+ORDER BY s.starts_at;
+
+-- Update: a substitute teacher for one session
+UPDATE class_session
+SET notes = 'Substitute teacher'
+WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+  AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York';
+
+-- Update: cancel a session (keeps its bookings; preferred over deleting)
+UPDATE class_session
+SET status = 'CANCELLED', notes = 'Studio closed'
+WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+  AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York';
+
+-- Delete (only works while nobody has booked it)
+DELETE FROM class_session
+WHERE notes = 'Holiday bachata workshop';
+```
+
+---
+
+## student
+
+A student of the studio.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `first_name` | VARCHAR(60) | yes | | |
+| `last_name` | VARCHAR(60) | yes | | |
+| `email` | VARCHAR(200) | yes | | Unique |
+| `phone` | VARCHAR(30) | no | | |
+| `date_of_birth` | DATE | no | | |
+| `emergency_contact_name` | VARCHAR(120) | no | | |
+| `emergency_contact_phone` | VARCHAR(30) | no | | |
+| `waiver_signed_at` | TIMESTAMP WITH TIME ZONE | no | | When the liability waiver was signed |
+| `marketing_opt_in` | BOOLEAN | yes | `false` | Agreed to receive newsletters |
+| `notes` | VARCHAR(2000) | no | | Private notes, e.g. injuries to keep in mind |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
+
+```sql
+-- Create
+INSERT INTO student (first_name, last_name, email, phone,
+                     emergency_contact_name, emergency_contact_phone, marketing_opt_in)
+VALUES ('Ana', 'Lopez', 'ana@example.com', '407-555-0123',
+        'Carlos Lopez', '407-555-0124', true);
+
+-- Read: all students, newest first
+SELECT id, first_name || ' ' || last_name AS student, email, phone,
+       waiver_signed_at IS NOT NULL AS waiver_signed, created_at::date AS joined
+FROM student
+ORDER BY created_at DESC;
+
+-- Read: one student's bookings
+SELECT to_char(s.starts_at AT TIME ZONE 'America/New_York', 'Dy Mon DD  HH12:MI AM') AS starts,
+       dc.name AS class, b.status
+FROM booking b
+JOIN class_session s ON s.id = b.session_id
+JOIN dance_class dc ON dc.id = s.dance_class_id
+WHERE b.student_id = (SELECT id FROM student WHERE email = 'ana@example.com')
+ORDER BY s.starts_at DESC;
+
+-- Read: students who haven't signed the waiver yet
+SELECT first_name || ' ' || last_name AS student, email
+FROM student
+WHERE waiver_signed_at IS NULL
+ORDER BY last_name;
+
+-- Update: record the signed waiver
+UPDATE student
+SET waiver_signed_at = now()
+WHERE email = 'ana@example.com';
+
+-- Update: contact details
+UPDATE student
+SET phone = '407-555-0150', notes = 'Prefers evening classes'
+WHERE email = 'ana@example.com';
+
+-- Delete (only works while the student has no bookings or linked inquiries)
+DELETE FROM student
+WHERE email = 'ana@example.com';
+```
+
+---
+
+## booking
+
+A student's spot in a class session. Also holds the waitlist.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `session_id` | BIGINT | yes | | Points to `class_session.id` |
+| `student_id` | BIGINT | yes | | Points to `student.id` |
+| `status` | VARCHAR(20) | yes | `BOOKED` | `BOOKED`, `WAITLISTED`, `CANCELLED`, `ATTENDED` or `NO_SHOW` |
+| `booked_at` | TIMESTAMP WITH TIME ZONE | yes | now | |
+| `cancelled_at` | TIMESTAMP WITH TIME ZONE | no | | Filled in when cancelled |
+| `checked_in_at` | TIMESTAMP WITH TIME ZONE | no | | Filled in when the student arrives |
+
+A student can book the same session only once.
+
+```sql
+-- Create: book Ana into Tuesday's Bachata
+INSERT INTO booking (session_id, student_id)
+VALUES (
+    (SELECT id FROM class_session
+     WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+       AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York'),
+    (SELECT id FROM student WHERE email = 'ana@example.com')
+);
+
+-- Read: the class list for one session (who's coming)
+SELECT st.first_name || ' ' || st.last_name AS student, st.phone, b.status,
+       to_char(b.booked_at AT TIME ZONE 'America/New_York', 'Mon DD HH12:MI AM') AS booked
+FROM booking b
+JOIN student st ON st.id = b.student_id
+WHERE b.session_id = (SELECT id FROM class_session
+                      WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+                        AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York')
+ORDER BY b.status, b.booked_at;
+
+-- Read: attendance per class over the last 30 days
+SELECT dc.name AS class,
+       count(*) FILTER (WHERE b.status = 'ATTENDED') AS attended,
+       count(*) FILTER (WHERE b.status = 'NO_SHOW')  AS no_shows
+FROM booking b
+JOIN class_session s ON s.id = b.session_id
+JOIN dance_class dc ON dc.id = s.dance_class_id
+WHERE s.starts_at >= now() - INTERVAL '30 days'
+GROUP BY dc.name
+ORDER BY attended DESC;
+
+-- Update: check the student in when they arrive
+UPDATE booking
+SET status = 'ATTENDED', checked_in_at = now()
+WHERE student_id = (SELECT id FROM student WHERE email = 'ana@example.com')
+  AND session_id = (SELECT id FROM class_session
+                    WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+                      AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York');
+
+-- Update: cancel a booking (keeps the record; preferred over deleting)
+UPDATE booking
+SET status = 'CANCELLED', cancelled_at = now()
+WHERE student_id = (SELECT id FROM student WHERE email = 'ana@example.com')
+  AND session_id = (SELECT id FROM class_session
+                    WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+                      AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York');
+
+-- Delete (for a booking made by mistake)
+DELETE FROM booking
+WHERE student_id = (SELECT id FROM student WHERE email = 'ana@example.com')
+  AND session_id = (SELECT id FROM class_session
+                    WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'bachata')
+                      AND starts_at = TIMESTAMPTZ '2026-12-08 19:30 America/New_York');
+```
+
+---
+
+## inquiry
+
+Messages sent from the website's contact form. The app creates these rows; you mostly read them
+and update their status.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `name` | VARCHAR(100) | yes | | |
+| `email` | VARCHAR(200) | yes | | |
+| `phone` | VARCHAR(30) | no | | |
+| `interested_in` | VARCHAR(50) | no | | Class picked in the form, e.g. `Bachata` |
+| `message` | VARCHAR(2000) | yes | | |
+| `status` | VARCHAR(20) | yes | `NEW` | `NEW`, `CONTACTED`, `CONVERTED` or `CLOSED` |
+| `student_id` | BIGINT | no | | Points to `student.id` once the person becomes a student |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the form was sent |
+
+```sql
+-- Create (normally done by the website's contact form)
+INSERT INTO inquiry (name, email, phone, interested_in, message)
+VALUES ('Ana Lopez', 'ana@example.com', '407-555-0123', 'Bachata',
+        'Is bachata OK for complete beginners?');
+
+-- Read: new messages, newest first
+SELECT id,
+       to_char(created_at AT TIME ZONE 'America/New_York', 'Mon DD HH12:MI AM') AS received,
+       name, email, phone, interested_in, message
+FROM inquiry
+WHERE status = 'NEW'
+ORDER BY created_at DESC;
+
+-- Read: how many messages per status
+SELECT status, count(*) FROM inquiry GROUP BY status ORDER BY status;
+
+-- Update: mark as contacted
+UPDATE inquiry
+SET status = 'CONTACTED'
+WHERE email = 'ana@example.com' AND status = 'NEW';
+
+-- Update: the person signed up; link the inquiry to their student record
+UPDATE inquiry
+SET status = 'CONVERTED',
+    student_id = (SELECT id FROM student WHERE email = 'ana@example.com')
+WHERE email = 'ana@example.com';
+
+-- Delete: clean out closed messages older than a year
+DELETE FROM inquiry
+WHERE status = 'CLOSED' AND created_at < now() - INTERVAL '1 year';
+
+-- Delete: one spam message (check its id with the first Read query)
+DELETE FROM inquiry
+WHERE id = 42 AND status = 'NEW';
+```
+
+---
 
 ## Rules the database enforces
 
 - A student can book the same session only once.
-- Statuses only accept their listed values (for example a booking is `BOOKED`, `WAITLISTED`, `CANCELLED`, `ATTENDED` or `NO_SHOW`).
-- A session must end after it starts; a schedule's end date can't be before its start date.
-- `day_of_week` must be 1 to 7.
-- Student and instructor emails are unique.
+- Statuses only accept their listed values.
+- A session must end after it starts; a slot's end date can't be before its start date.
+- `day_of_week` must be 1 to 7; durations and capacities must be greater than 0.
+- Student emails are unique; instructor emails are unique when filled in.
 - Every reference must point to an existing row (no booking for a missing session, and so on).
 
 ## Changing the database later
@@ -49,12 +566,7 @@ Add a new file with the next number instead, for example
 The sample classes and times are in `V2__seed_classes.sql`. You can still edit that file
 before the first deploy; after it has run, put changes in a new migration.
 
-## Useful queries on the server
-
 ```bash
-# New contact-form messages
-sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, message FROM inquiry WHERE status = 'NEW' ORDER BY created_at DESC;"
-
 # Which migrations have run
 sudo -u postgres psql miva -c "SELECT version, description, installed_on, success FROM flyway_schema_history ORDER BY installed_rank;"
 ```
