@@ -18,7 +18,7 @@ miva/
 ├── backend/                  Spring Boot 4.1 + Java 25 → backend/target/app.jar, run by systemd
 │   ├── src/main/java/com/miva/
 │   │   ├── classes/          GET  /api/classes, GET /api/classes/{id} (read from the database)
-│   │   ├── inquiries/        POST /api/inquiries (contact form, saved in the database)
+│   │   ├── inquiries/        POST /api/inquiries (contact form, saved in the database, emailed to you)
 │   │   └── domain/           JPA entities + repositories, one per table
 │   └── src/main/resources/db/migration/   Flyway SQL migrations (V1 tables, V2 sample classes)
 ├── docs/database.md          table diagram, rules, how to change the database
@@ -144,6 +144,29 @@ After Steps 1–6 of the hosting guide are done:
 
 The script stops before uploading anything if the TypeScript check or the Java tests fail.
 
+## Email when someone sends the contact form
+
+Each contact-form message is saved first and then emailed to you in the background. The email's
+Reply-To is the person who wrote, so pressing Reply answers them. If sending fails the message is
+still saved, and the error is in the log (`journalctl -u miva | grep INQUIRY`).
+
+It is off until you add these lines to `/etc/miva/miva.env` on the server and run
+`sudo systemctl restart miva`:
+
+```bash
+MIVA_NOTIFY_TO=you@example.com          # who gets the email; comma-separate for several
+MIVA_NOTIFY_FROM=you@example.com        # sender; most providers require your own address
+SPRING_MAIL_HOST=smtp.gmail.com         # your email provider's SMTP server
+SPRING_MAIL_PORT=587
+SPRING_MAIL_USERNAME=you@example.com
+SPRING_MAIL_PASSWORD=your-app-password  # Gmail: an app password, not your normal password
+```
+
+The Gmail values are an example: Gmail needs 2-step verification turned on to create an app
+password (Google Account > Security > App passwords). Other providers list their SMTP host and
+port in their help pages. Times in the email use `America/New_York`; change
+`miva.notify.time-zone` in `application.properties` if needed.
+
 Contact-form messages are saved in the `inquiry` table. To read new ones on the server:
 
 ```bash
@@ -156,7 +179,8 @@ sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, me
       `backend/src/main/resources/db/migration/V2__seed_classes.sql` are placeholders. Before the first
       deploy you can edit that file; after it has run, add a `V3__...sql` migration with the changes.
 - [ ] Check the hero text in `frontend/src/components/Hero.tsx`.
-- [ ] Decide whether new inquiries should also send you an email notification.
+- [ ] Turn on the inquiry email: add the `MIVA_NOTIFY_*` and `SPRING_MAIL_*` lines to
+      `/etc/miva/miva.env` (see "Email when someone sends the contact form").
 
 ## Next ideas
 
