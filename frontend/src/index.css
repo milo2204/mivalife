@@ -428,6 +428,28 @@ a {
   color: var(--error-on-light);
 }
 
+/* ---------- Studio location (inside "Try your first class") ---------- */
+.location {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid rgba(37, 42, 22, 0.2);
+}
+.location__title {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  color: var(--olive-dark);
+}
+.location__address {
+  margin: 0 0 16px;
+  font-style: normal;
+  color: var(--black);
+}
+.location__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* ---------- Footer: dark olive ---------- */
 .footer {
   padding: 28px 0;

@@ -9,14 +9,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.miva.domain.InquiryEntity;
+import com.miva.domain.InquiryRepository;
+
 import jakarta.validation.Valid;
 
 /**
- * Receives contact-form messages.
- *
- * For now each inquiry is written to the application log, which you can read on
- * the server with: journalctl -u miva | grep INQUIRY
- * Next step: save to PostgreSQL and/or send an email notification.
+ * Receives contact-form messages and saves them in the inquiry table.
+ * To see new ones on the server:
+ *   sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, message FROM inquiry WHERE status = 'NEW' ORDER BY created_at DESC;"
  */
 @RestController
 @RequestMapping("/api/inquiries")
@@ -24,12 +25,27 @@ public class InquiryController {
 
     private static final Logger log = LoggerFactory.getLogger(InquiryController.class);
 
+    private final InquiryRepository inquiries;
+
+    public InquiryController(InquiryRepository inquiries) {
+        this.inquiries = inquiries;
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public InquiryResponse create(@Valid @RequestBody Inquiry inquiry) {
-        log.info("INQUIRY name='{}' email='{}' phone='{}' interestedIn='{}' message='{}'",
-                inquiry.name(), inquiry.email(), inquiry.phone(), inquiry.interestedIn(),
-                inquiry.message().replaceAll("\\s+", " "));
+        InquiryEntity saved = inquiries.save(new InquiryEntity(
+                inquiry.name().trim(),
+                inquiry.email().trim(),
+                blankToNull(inquiry.phone()),
+                blankToNull(inquiry.interestedIn()),
+                inquiry.message().trim()));
+        log.info("INQUIRY #{} from '{}' <{}> about '{}'",
+                saved.getId(), saved.getName(), saved.getEmail(), saved.getInterestedIn());
         return InquiryResponse.received();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

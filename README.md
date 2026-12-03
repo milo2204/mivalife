@@ -14,11 +14,14 @@ miva/
 │       ├── api.ts            typed fetch helpers: getClasses(), sendInquiry()
 │       ├── App.tsx
 │       ├── index.css         brand theme (dark olive, olive, black, beige, gray)
-│       └── components/       Header, Hero, ClassList, ClassCard, ContactForm, Footer
+│       └── components/       Header, Hero, ClassList, ClassCard, ContactForm, Location, Footer
 ├── backend/                  Spring Boot 4.1 + Java 25 → backend/target/app.jar, run by systemd
-│   └── src/main/java/com/miva/
-│       ├── classes/          GET  /api/classes, GET /api/classes/{id}
-│       └── inquiries/        POST /api/inquiries (contact form)
+│   ├── src/main/java/com/miva/
+│   │   ├── classes/          GET  /api/classes, GET /api/classes/{id} (read from the database)
+│   │   ├── inquiries/        POST /api/inquiries (contact form, saved in the database)
+│   │   └── domain/           JPA entities + repositories, one per table
+│   └── src/main/resources/db/migration/   Flyway SQL migrations (V1 tables, V2 sample classes)
+├── docs/database.md          table diagram, rules, how to change the database
 └── deploy.sh                 build + copy to the server + restart
 ```
 
@@ -37,6 +40,10 @@ defined once at the top of `frontend/src/index.css`.
 **Hero photo:** `frontend/public/hero-barre.jpg`. To change it, add the new file to
 `frontend/public` and update `HERO_IMAGE` at the top of `frontend/src/components/Hero.tsx`.
 Make sure you have the rights to use any photo on the business website.
+
+**Studio address and map buttons:** edit the `STUDIO` values at the top of
+`frontend/src/components/Location.tsx`. The "Open in Apple Maps" and "Open in Google Maps"
+buttons are built from them automatically (no API key needed).
 
 ## Keeping frontend and backend in sync
 
@@ -75,6 +82,22 @@ cd ..
 # 3. Make the deploy script executable
 chmod +x deploy.sh
 ```
+
+## Local database
+
+The backend and its tests need PostgreSQL on your laptop (the server has its own, from Step 3
+of the hosting guide). One-time setup on a Mac:
+
+```bash
+brew install postgresql@17
+brew services start postgresql@17
+psql postgres -c "CREATE USER miva WITH PASSWORD 'miva';"
+psql postgres -c "CREATE DATABASE miva OWNER miva;"
+```
+
+That matches the defaults in `backend/src/main/resources/application.properties`. You don't
+create any tables: Flyway creates them the first time the app or the tests start. Tables,
+diagram and rules: [docs/database.md](docs/database.md).
 
 ## Run it locally
 
@@ -121,22 +144,24 @@ After Steps 1–6 of the hosting guide are done:
 
 The script stops before uploading anything if the TypeScript check or the Java tests fail.
 
-Contact-form messages land in the server log:
+Contact-form messages are saved in the `inquiry` table. To read new ones on the server:
 
 ```bash
-journalctl -u miva | grep INQUIRY
+sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, message FROM inquiry WHERE status = 'NEW' ORDER BY created_at DESC;"
 ```
 
 ## Before going live
 
-- [ ] Replace the **sample schedule** in `backend/src/main/java/com/miva/classes/ClassCatalog.java`
-      (descriptions, levels, durations and times are placeholders).
+- [ ] Replace the **sample schedule**: the classes and times in
+      `backend/src/main/resources/db/migration/V2__seed_classes.sql` are placeholders. Before the first
+      deploy you can edit that file; after it has run, add a `V3__...sql` migration with the changes.
 - [ ] Check the hero text in `frontend/src/components/Hero.tsx`.
-- [ ] Decide where inquiries should go next: database (PostgreSQL) and/or an email notification.
+- [ ] Decide whether new inquiries should also send you an email notification.
 
 ## Next ideas
 
-- Move classes and inquiries into PostgreSQL (Spring Data JPA).
+- Booking pages and an admin page for students, instructors and bookings.
+- Memberships, class packs and payments.
 - Instructor bios and photos, pricing, a class-pass purchase flow.
 - Admin page to edit the schedule.
 - Generate `types.ts` automatically from the backend (OpenAPI) once the API grows.

@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { sendInquiry } from "../api";
 import type { DanceClass, Inquiry } from "../types";
+import Location from "./Location";
 
 const EMPTY: Inquiry = { name: "", email: "", phone: "", interestedIn: "", message: "" };
 
@@ -44,6 +45,7 @@ export default function ContactForm({ classes }: ContactFormProps) {
         <div>
           <h2>Try your first class</h2>
           <p className="muted">Tell us what you'd like to dance and we'll help you pick the right class and time.</p>
+          <Location />
         </div>
 
         <form className="form" onSubmit={submit}>

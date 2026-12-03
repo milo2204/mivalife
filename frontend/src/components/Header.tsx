@@ -7,9 +7,8 @@ export default function Header() {
         </a>
         <nav className="nav" aria-label="Main">
           <a href="#classes">Classes</a>
-          <a href="#contact" className="btn btn--small">
-            Try a class
-          </a>
+          <a href="#about">About</a>
+          <a href="#login" className="btn btn--small">Log In</a>
         </nav>
       </div>
     </header>

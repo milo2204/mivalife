@@ -8,19 +8,24 @@ export default function Hero() {
     <section className="hero" id="top">
       <div className="container hero__inner">
         <div className="hero__text">
-          <p className="eyebrow">Dance &amp; fitness studio</p>
+          <p className="eyebrow">MOVEMENT &bull; FITNESS &bull; WELLNESS</p>
           <h1>
-            From the barre
+            Move with intention.
             <br />
-            <em>to the dance floor.</em>
+            <em>Build strength. Live in motion.</em>
           </h1>
           <p className="hero__lead">
-            Barre and ballet for strength and grace. Hip hop, merengue, bachata and reggaeton for pure joy.
-            Every level welcome, taught by a husband-and-wife team who love to move.
+            Discover a new way to stay fit with MIVA LIFE. Our Barre and MIVA Full Body classes combine strength training, full-body conditioning, flexibility, and purposeful movement to help you build a stronger, fitter body and improve your overall well-being.
+            More than a workout, MIVA is a lifestyle in motion.
           </p>
+          {/* STARTING DATE -> */}
+          <h2><em>Starting January 5, 2027</em></h2>
+          <p><a href="#location"><svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+               <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+             </svg> Kissimmee, Florida</a></p>
           <div className="hero__actions">
             <a href="#classes" className="btn">
-              See the classes
+              Explore Our Classes
             </a>
             <a href="#contact" className="btn btn--ghost">
               Ask a question

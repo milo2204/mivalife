@@ -1,0 +1,100 @@
+package com.miva.domain;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+/**
+ * A class style the studio teaches, e.g. Bachata. Table: dance_class
+ * (Named "...Entity" because com.miva.classes.DanceClass is the JSON shape the API returns.)
+ */
+@Entity
+@Table(name = "dance_class")
+public class DanceClassEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 60)
+    private String slug;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "category_id", nullable = false)
+    private ClassCategory category;
+
+    @Column(nullable = false, length = 1000)
+    private String description;
+
+    @Column(nullable = false, length = 60)
+    private String level;
+
+    @Column(name = "duration_min", nullable = false)
+    private int durationMin;
+
+    @Column(name = "default_capacity", nullable = false)
+    private int defaultCapacity = 20;
+
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
+
+    @OneToMany(mappedBy = "danceClass")
+    @OrderBy("dayOfWeek ASC, startTime ASC")
+    private List<ClassSchedule> schedules = new ArrayList<>();
+
+    protected DanceClassEntity() {
+    }
+
+    public DanceClassEntity(String slug, String name, ClassCategory category, String description,
+                            String level, int durationMin) {
+        this.slug = slug;
+        this.name = name;
+        this.category = category;
+        this.description = description;
+        this.level = level;
+        this.durationMin = durationMin;
+    }
+
+    public Long getId() { return id; }
+    public String getSlug() { return slug; }
+    public String getName() { return name; }
+    public ClassCategory getCategory() { return category; }
+    public String getDescription() { return description; }
+    public String getLevel() { return level; }
+    public int getDurationMin() { return durationMin; }
+    public int getDefaultCapacity() { return defaultCapacity; }
+    public boolean isActive() { return active; }
+    public int getSortOrder() { return sortOrder; }
+    public Instant getCreatedAt() { return createdAt; }
+    public List<ClassSchedule> getSchedules() { return schedules; }
+
+    public void setName(String name) { this.name = name; }
+    public void setCategory(ClassCategory category) { this.category = category; }
+    public void setDescription(String description) { this.description = description; }
+    public void setLevel(String level) { this.level = level; }
+    public void setDurationMin(int durationMin) { this.durationMin = durationMin; }
+    public void setDefaultCapacity(int defaultCapacity) { this.defaultCapacity = defaultCapacity; }
+    public void setActive(boolean active) { this.active = active; }
+    public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
+}
