@@ -85,7 +85,9 @@ chmod +x deploy.sh
 
 ## Local database
 
-The backend and its tests need PostgreSQL on your laptop (the server has its own, from Step 3
+The tests don't need this: they start their own throwaway PostgreSQL (see
+`backend/src/test/java/com/miva/TestDatabase.java`), so `./deploy.sh` works without any local
+database. Only `./mvnw spring-boot:run` needs PostgreSQL on your laptop (the server has its own, from Step 3
 of the hosting guide). One-time setup on a Mac:
 
 ```bash

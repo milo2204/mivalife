@@ -1,0 +1,2 @@
+# Points every Spring test at the throwaway database from com.miva.TestDatabase
+org.springframework.test.context.ContextCustomizerFactory=com.miva.TestDatabase
