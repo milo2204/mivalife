@@ -168,6 +168,16 @@ SPRING_MAIL_USERNAME=you@example.com
 SPRING_MAIL_PASSWORD=your-app-password
 ```
 
+The service must load that file. Check with `systemctl cat miva | grep EnvironmentFile`; if it
+prints nothing, add it once:
+
+```bash
+sudo mkdir -p /etc/systemd/system/miva.service.d
+printf '[Service]\nEnvironmentFile=/etc/miva/miva.env\n' | sudo tee /etc/systemd/system/miva.service.d/env.conf
+sudo systemctl daemon-reload && sudo systemctl restart miva
+sudo journalctl -u miva -n 100 --no-pager | grep -E "INQUIRY email|APPLICATION FAILED"
+```
+
 Keep each comment on its own line. systemd reads everything after `=` as the value, so a
 comment at the end of a line becomes part of it, and a bad `SPRING_MAIL_PORT` stops the app
 from starting.
