@@ -28,6 +28,12 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
 
+        <!-- Sign-in for the admin page: session cookie, bcrypt passwords, CSRF protection -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
         <!-- Validation of incoming JSON (@NotBlank, @Email, ...) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

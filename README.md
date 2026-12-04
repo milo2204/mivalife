@@ -146,6 +146,40 @@ After Steps 1–6 of the hosting guide are done:
 
 The script stops before uploading anything if the TypeScript check or the Java tests fail.
 
+## Admin page
+
+Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) to:
+
+- add classes, edit them, or hide them from the website;
+- add and remove each class's weekly times (day, time, instructor, spots, start/end dates);
+- open months for student registration. Students can only book dates in an open month, from today
+  on. Closing a month stops new registrations; bookings already made stay.
+
+The page only talks to the admin API under `/api/admin/**` (`com.miva.admin.AdminController`).
+Every call needs a signed-in user whose role grants the right permission. Roles inherit: ADMIN gets
+everything INSTRUCTOR has, which gets everything STUDENT has (tables `role`, `permission`,
+`role_permission`, `users`; see [docs/database.md](docs/database.md#role-permission-and-role_permission)).
+
+**First admin account.** Add these lines to `/etc/miva/miva.env` and run `sudo systemctl restart miva`:
+
+```bash
+MIVA_ADMIN_EMAIL=you@example.com
+# At least 12 characters
+MIVA_ADMIN_PASSWORD=a-long-password
+# The site is served over HTTPS: only send the sign-in cookie over HTTPS
+SERVER_SERVLET_SESSION_COOKIE_SECURE=true
+```
+
+On startup the app creates that ADMIN user if no user has that email (`journalctl -u miva | grep ADMIN`).
+It never changes an existing account, so changing the password here later does nothing. You can
+remove the password line after the first start. Locally, start the API with the same variables:
+`MIVA_ADMIN_EMAIL=you@example.com MIVA_ADMIN_PASSWORD=a-long-password ./mvnw spring-boot:run`.
+
+How sign-in works: `POST /api/auth/login` starts a session kept in an HTTP-only, same-site cookie
+(8 idle hours). Changes also need a CSRF token, which the server sets in the `XSRF-TOKEN` cookie and
+the page sends back in the `X-XSRF-TOKEN` header. Admin actions are logged
+(`journalctl -u miva | grep -E "ADMIN|SIGN-IN"`).
+
 ## Email when someone sends the contact form
 
 Each contact-form message is saved first and then emailed to you in the background. The email's
@@ -185,16 +219,17 @@ sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, me
 
 ## Before going live
 
-- [ ] Replace the **sample schedule**: the classes and times in
-      `backend/src/main/resources/db/migration/V2__seed_classes.sql` are placeholders. Before the first
-      deploy you can edit that file; after it has run, add a `V3__...sql` migration with the changes.
+- [ ] Create the first admin (see "Admin page"), then replace the **sample classes and times** from
+      `V2__seed_classes.sql` on the admin page, and open the months students can register for.
 - [ ] Check the hero text in `frontend/src/components/Hero.tsx`.
 - [ ] Turn on the inquiry email: add the `MIVA_NOTIFY_*` and `SPRING_MAIL_*` lines to
       `/etc/miva/miva.env` (see "Email when someone sends the contact form").
 
 ## Next ideas
 
-- Booking pages and an admin page for students, instructors and bookings.
+- Email the studio (and the student) when someone registers for a class.
+- Admin page: manage users and roles, instructors, students and bookings; class rosters for instructors.
+- Limit repeated failed sign-ins (no lockout or rate limit yet).
 - Memberships, class packs and payments.
 - Instructor bios and photos, pricing, a class-pass purchase flow.
 - Admin page to edit the schedule.

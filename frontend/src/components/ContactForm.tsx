@@ -43,8 +43,9 @@ export default function ContactForm({ classes }: ContactFormProps) {
     <section className="section section--tinted" id="contact">
       <div className="container contact">
         <div>
-          <h2>Try your first class</h2>
-          <p className="muted">Tell us what you'd like to dance and we'll help you pick the right class and time.</p>
+          <h2>Try your first class FREE!</h2>
+          <p className="muted">Register for your first class <b>FREE!</b> If you have any questions please write to us with
+                            any inquiries and we'll reply back to your email as soon as possible. </p>
           <Location />
         </div>
 

@@ -58,6 +58,12 @@ public class Booking {
         this.cancelledAt = Instant.now();
     }
 
+    /** Gives a cancelled booking its spot back. */
+    public void rebook() {
+        this.status = BookingStatus.BOOKED;
+        this.cancelledAt = null;
+    }
+
     /** Marks the student as present now. */
     public void checkIn() {
         this.status = BookingStatus.ATTENDED;
