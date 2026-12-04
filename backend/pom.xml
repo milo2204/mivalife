@@ -57,6 +57,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Email notification to the studio when a new inquiry arrives (SMTP) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- /actuator/health, used to check the service on the server -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

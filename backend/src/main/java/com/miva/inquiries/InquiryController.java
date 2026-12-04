@@ -15,7 +15,8 @@ import com.miva.domain.InquiryRepository;
 import jakarta.validation.Valid;
 
 /**
- * Receives contact-form messages and saves them in the inquiry table.
+ * Receives contact-form messages, saves them in the inquiry table and emails the studio
+ * (see InquiryNotifier; off until MIVA_NOTIFY_TO and SPRING_MAIL_HOST are set).
  * To see new ones on the server:
  *   sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, message FROM inquiry WHERE status = 'NEW' ORDER BY created_at DESC;"
  */
@@ -26,9 +27,11 @@ public class InquiryController {
     private static final Logger log = LoggerFactory.getLogger(InquiryController.class);
 
     private final InquiryRepository inquiries;
+    private final InquiryNotifier notifier;
 
-    public InquiryController(InquiryRepository inquiries) {
+    public InquiryController(InquiryRepository inquiries, InquiryNotifier notifier) {
         this.inquiries = inquiries;
+        this.notifier = notifier;
     }
 
     @PostMapping
@@ -42,6 +45,7 @@ public class InquiryController {
                 inquiry.message().trim()));
         log.info("INQUIRY #{} from '{}' <{}> about '{}'",
                 saved.getId(), saved.getName(), saved.getEmail(), saved.getInterestedIn());
+        notifier.newInquiry(saved);   // runs in the background; a mail problem never fails the form
         return InquiryResponse.received();
     }
 
