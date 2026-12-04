@@ -13,11 +13,14 @@ import type {
 
 export class ApiError extends Error {
   readonly status: number;
+  /** the problem detail's "code", when the server sent one, e.g. "FREE_CLASS_USED" */
+  readonly code: string | undefined;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -29,13 +32,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
+    let code: string | undefined;
     try {
       const problem = (await response.json()) as ProblemDetail;
       if (problem.detail) message = problem.detail;
+      code = problem.code;
     } catch {
       // response had no JSON body
     }
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, code);
   }
 
   return (await response.json()) as T;

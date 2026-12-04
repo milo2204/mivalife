@@ -4,7 +4,8 @@ PostgreSQL. Tables are created and changed only by Flyway migrations in
 `backend/src/main/resources/db/migration` (they run automatically when the app starts).
 Each table has a matching JPA entity and repository in `backend/src/main/java/com/miva/domain`.
 
-Covers: classes and schedule, instructors, students and bookings, and the website's contact form.
+Covers: classes and schedule, instructors, students and bookings, the website's contact form,
+sign-in accounts with roles and permissions, and the months open for registration.
 Memberships, class packs and payments are not part of it yet.
 
 ```mermaid
@@ -18,6 +19,13 @@ erDiagram
     class_session ||--o{ booking : "spots in"
     student ||--o{ booking : makes
     student |o--o{ inquiry : "converted from"
+    role |o--o{ role : "inherits from (parent_role_id)"
+    role ||--o{ role_permission : grants
+    permission ||--o{ role_permission : "granted by"
+    role ||--o{ users : "has"
+    student |o--o| users : "signs in as"
+    instructor |o--o| users : "signs in as"
+    users |o--o{ registration_month : opened
 ```
 
 | Table | Entity | What it holds |
@@ -30,6 +38,11 @@ erDiagram
 | [`student`](#student) | `Student` | Students, with emergency contact and waiver date |
 | [`booking`](#booking) | `Booking` | A student's spot in a session (also the waitlist) |
 | [`inquiry`](#inquiry) | `InquiryEntity` | Contact-form messages from the website |
+| [`role`](#role-permission-and-role_permission) | `Role` | `ADMIN`, `INSTRUCTOR`, `STUDENT`; each inherits its parent role's permissions |
+| [`permission`](#role-permission-and-role_permission) | `Permission` | Things a signed-in user may do, e.g. `classes.manage` |
+| [`role_permission`](#role-permission-and-role_permission) | (in `Role`) | Which permissions each role gets directly |
+| [`users`](#users) | `AppUser` | People who can sign in (the admin page), with their role |
+| [`registration_month`](#registration_month) | `RegistrationMonth` | Months open for student registration |
 
 ## Running the queries
 
@@ -435,13 +448,33 @@ A student's spot in a class session. Also holds the waitlist.
 
 A student can book the same session only once.
 
-The website's **Register** button (on each class card) fills this table: the student picks a date in
-the calendar and gives their name and email. The app finds or creates the `student` (matched by
-email), creates the `class_session` for that date the first time someone books it, and adds a
-`BOOKED` row. It refuses the booking when the session is full (`BOOKED` + `ATTENDED` rows reach
-`capacity`) or the session is `CANCELLED`, and offers dates up to 60 days ahead.
+The website's **Register** button (on each class card) fills this table: the student picks one or more dates
+in the calendar and gives their name and email. The app finds or creates the `student` (matched by
+email), creates the `class_session` for each date the first time someone books it, and adds a
+`BOOKED` row per date. It books all the picked dates or none of them. It refuses the booking when the session is full (`BOOKED` + `ATTENDED` rows reach
+`capacity`) or the session is `CANCELLED`, and only offers dates in months an admin has opened
+(see [`registration_month`](#registration_month)).
 To close a date (holiday, instructor away), set its `class_session` to `CANCELLED`; if nobody has
 booked that date yet there is no row, so insert one with `status = 'CANCELLED'` (see `class_session` above).
+
+**Free first class.** The first class of each dance class is free. Before booking, the app checks
+whether the email (any letter case) already has a `booking` for any date of that class that isn't
+`CANCELLED`. If so, the website tells the student their free class benefit for that class can no
+longer be used, and books only if they choose to continue (as a paid class). A cancelled booking
+doesn't use up the free class. To check one email by hand:
+
+```sql
+SELECT EXISTS (
+    SELECT 1
+    FROM booking b
+    JOIN student s       ON s.id = b.student_id
+    JOIN class_session c ON c.id = b.session_id
+    JOIN dance_class d   ON d.id = c.dance_class_id
+    WHERE lower(s.email) = lower('ana@example.com')
+      AND d.slug = 'bachata'
+      AND b.status <> 'CANCELLED'
+) AS free_class_used;
+```
 
 ### Who is booked
 
@@ -571,6 +604,123 @@ WHERE id = 42 AND status = 'NEW';
 
 ---
 
+## role, permission and role_permission
+
+Who may do what once signed in. A role has the permissions granted to it in `role_permission`
+**plus every permission of its parent role** (`parent_role_id`), the parent's parent, and so on.
+The API checks permission codes, not role names, so a new role only needs a parent and its extra
+permissions.
+
+```
+STUDENT                     classes.view, registrations.create
+  └─ INSTRUCTOR (inherits)  + sessions.view_roster, sessions.check_in
+       └─ ADMIN (inherits)  + classes.manage, schedules.manage, registration_months.manage, users.manage
+```
+
+| Table.column | Type | Notes |
+|---|---|---|
+| `role.name` | VARCHAR(30) | Unique: `STUDENT`, `INSTRUCTOR`, `ADMIN` |
+| `role.parent_role_id` | BIGINT | The role this one inherits from; NULL = none. Can't point to itself |
+| `permission.code` | VARCHAR(60) | Unique, e.g. `classes.manage` |
+| `role_permission` | (role_id, permission_id) | A permission given directly to a role |
+
+The admin page needs `classes.manage` (classes), `schedules.manage` (weekly times) and
+`registration_months.manage` (opening months). The others are defined for upcoming features.
+A loop in the parent chain doesn't hang the app (it stops at the first repeat), but don't create one.
+
+```sql
+-- Every permission a role has, inherited ones included
+WITH RECURSIVE chain AS (
+    SELECT id, name, parent_role_id, 0 AS depth FROM role WHERE name = 'ADMIN'
+    UNION ALL
+    SELECT r.id, r.name, r.parent_role_id, c.depth + 1
+    FROM role r JOIN chain c ON r.id = c.parent_role_id
+    WHERE c.depth < 10
+)
+SELECT p.code, c.name AS granted_by
+FROM chain c
+JOIN role_permission rp ON rp.role_id = c.id
+JOIN permission p ON p.id = rp.permission_id
+ORDER BY c.depth, p.code;
+
+-- Give instructors (and so admins) a new permission
+INSERT INTO permission (code, description) VALUES ('reports.view', 'See attendance reports');
+INSERT INTO role_permission (role_id, permission_id)
+VALUES ((SELECT id FROM role WHERE name = 'INSTRUCTOR'), (SELECT id FROM permission WHERE code = 'reports.view'));
+```
+
+Signed-in users keep the permissions they had at sign-in until they sign out or their session ends.
+
+---
+
+## users
+
+People who can sign in. Named `users` because `user` is reserved in PostgreSQL. Emails are unique
+whatever the letter case.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGINT | yes | automatic | Primary key |
+| `email` | VARCHAR(200) | yes | | Sign-in name |
+| `password_hash` | VARCHAR(200) | yes | | e.g. `{bcrypt}$2a$10$...`. Never the password itself |
+| `first_name`, `last_name` | VARCHAR(60) | yes | | |
+| `role_id` | BIGINT | yes | | Points to `role.id` |
+| `student_id` | BIGINT | no | | The `student` this account belongs to, if any (one account each) |
+| `instructor_id` | BIGINT | no | | The `instructor` this account belongs to, if any (one account each) |
+| `enabled` | BOOLEAN | yes | `TRUE` | `FALSE` = can't sign in |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | |
+| `last_login_at` | TIMESTAMP WITH TIME ZONE | no | | Set at each sign-in |
+
+The first admin is created by the app at startup from `MIVA_ADMIN_EMAIL` and `MIVA_ADMIN_PASSWORD`
+(see the README, "Admin page"). There is no page to add users yet; use SQL:
+
+```sql
+-- Read: who can sign in
+SELECT u.email, u.first_name, u.last_name, r.name AS role, u.enabled,
+       to_char(u.last_login_at AT TIME ZONE 'America/New_York', 'Mon DD HH12:MI AM') AS last_sign_in
+FROM users u JOIN role r ON r.id = u.role_id
+ORDER BY r.name, u.email;
+
+-- Change someone's role
+UPDATE users SET role_id = (SELECT id FROM role WHERE name = 'ADMIN') WHERE lower(email) = lower('ana@example.com');
+
+-- Stop someone signing in (takes effect at their next sign-in)
+UPDATE users SET enabled = FALSE WHERE lower(email) = lower('ana@example.com');
+```
+
+To add a user by hand you need a password hash. Generate one on the server with
+`htpasswd -bnBC 10 "" 'the-password' | tr -d ':\n'` and store it as
+`'{bcrypt}' || '<that output>'`.
+
+---
+
+## registration_month
+
+Months open for student registration. Students only see and can book dates in a month listed here,
+from today on. Admins open and close months on the admin page; closing a month stops new
+registrations but keeps bookings already made. Migration V3 opened the month it ran in, so
+registration kept working after that deploy.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `month` | DATE | yes | | Primary key; always the 1st, e.g. `2027-01-01` |
+| `opened_at` | TIMESTAMP WITH TIME ZONE | yes | now | |
+| `opened_by` | BIGINT | no | | Points to `users.id`; NULL when opened by a migration |
+
+```sql
+-- Read: open months from this month on
+SELECT to_char(month, 'Month YYYY') AS month, opened_at, u.email AS opened_by
+FROM registration_month m LEFT JOIN users u ON u.id = m.opened_by
+WHERE month >= date_trunc('month', now() AT TIME ZONE 'America/New_York')::date
+ORDER BY month;
+
+-- Open / close January 2027 by hand
+INSERT INTO registration_month (month) VALUES (DATE '2027-01-01') ON CONFLICT DO NOTHING;
+DELETE FROM registration_month WHERE month = DATE '2027-01-01';
+```
+
+---
+
 ## Rules the database enforces
 
 - A student can book the same session only once.
@@ -579,6 +729,8 @@ WHERE id = 42 AND status = 'NEW';
 - `day_of_week` must be 1 to 7; durations and capacities must be greater than 0.
 - Student emails are unique; instructor emails are unique when filled in.
 - Every reference must point to an existing row (no booking for a missing session, and so on).
+- User emails are unique whatever the letter case; a student or instructor has at most one account.
+- A role can't be its own parent; a `registration_month` must be the 1st of a month.
 
 ## Changing the database later
 

@@ -19,7 +19,7 @@ import jakarta.validation.Valid;
 /**
  * The "Register" button on each class card:
  *   GET  /api/classes/{id}/dates?month=2026-12   dates the student can pick in the calendar
- *   POST /api/classes/{id}/registrations         book one of those dates
+ *   POST /api/classes/{id}/registrations         book one or more of those dates (all or none)
  * To see who is coming, see "Who is booked" in docs/database.md.
  */
 @RestController

@@ -32,6 +32,8 @@ export interface ProblemDetail {
   title?: string;
   status?: number;
   detail?: string;
+  /** set on some errors so the page can react, e.g. "FREE_CLASS_USED" */
+  code?: string;
 }
 
 /** Loading state for data fetched from the API */
@@ -53,26 +55,50 @@ export interface ClassMonth {
   classId: string;
   /** "2026-12" */
   month: string;
+  /** the current month */
   firstMonth: string;
+  /** the last month an admin opened for registration (or the current month) */
   lastMonth: string;
+  /** an admin opened this month for registration; if not, dates is empty */
+  open: boolean;
   dates: ClassDate[];
 }
 
-/** backend: com.miva.registrations.Registration (request body of POST /api/classes/{id}/registrations) */
-export interface Registration {
+/** backend: com.miva.registrations.ClassPick (one date picked in the calendar) */
+export interface ClassPick {
   scheduleId: number;
+  /** "2026-12-08" */
   date: string;
+}
+
+/**
+ * backend: com.miva.registrations.Registration (request body of POST /api/classes/{id}/registrations).
+ * Books every pick or none of them.
+ */
+export interface Registration {
+  picks: ClassPick[];
   firstName: string;
   lastName: string;
   email: string;
   phone: string;
+  /**
+   * true once the student was told their free first class of this class is already used and chose to
+   * register anyway. When false and it is used, the server answers 409 with code "FREE_CLASS_USED".
+   */
+  paidOk: boolean;
+}
+
+/** backend: com.miva.registrations.BookedDate */
+export interface BookedDate {
+  date: string;
+  time: string;
+  startsAt: string;
 }
 
 /** backend: com.miva.registrations.RegistrationResponse */
 export interface RegistrationResponse {
   status: "registered";
   className: string;
-  date: string;
-  time: string;
-  startsAt: string;
+  /** soonest first */
+  dates: BookedDate[];
 }

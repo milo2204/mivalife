@@ -19,6 +19,9 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, Long
 
     boolean existsByScheduleIdAndStartsAt(Long scheduleId, Instant startsAt);
 
+    /** Whether any dated session (booked or cancelled) came from this weekly slot */
+    boolean existsByScheduleId(Long scheduleId);
+
     /** A class's sessions in a date range, e.g. the month shown in the registration calendar */
     List<ClassSession> findByDanceClassIdAndStartsAtBetweenOrderByStartsAtAsc(Long danceClassId, Instant from, Instant to);
 

@@ -452,6 +452,24 @@ a {
   margin: 0 0 14px;
 }
 
+/* "Free class already used" alert, shown over the Register modal */
+.modal--alert {
+  width: min(420px, 100% - 32px);
+}
+.modal--alert h3 {
+  margin: 0 0 10px;
+}
+.modal--alert p {
+  margin: 0 0 12px;
+}
+.modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
 .calendar__nav {
   display: flex;
   align-items: center;
@@ -574,6 +592,54 @@ a {
   border-color: var(--gray);
   color: var(--gray);
   cursor: not-allowed;
+}
+/* A day with several times, whose times are listed below the calendar */
+.calendar__day--focused {
+  outline: 2px solid var(--olive-dark);
+  outline-offset: 2px;
+}
+
+/* The dates picked so far, in every month */
+.picks {
+  margin-top: 18px;
+}
+.picks__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.35em 0.4em 0.35em 0.9em;
+  border-radius: 999px;
+  background: var(--olive-dark);
+  color: var(--beige);
+  font: 500 0.85rem var(--sans);
+}
+.pick__remove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--beige);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.pick__remove:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+.modal__dates {
+  margin: 0 0 1em;
+  padding-left: 1.2em;
 }
 
 /* ---------- "Try your first class": beige ---------- */

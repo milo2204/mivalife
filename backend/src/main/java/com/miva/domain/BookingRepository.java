@@ -17,4 +17,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     boolean existsBySessionIdAndStudentId(Long sessionId, Long studentId);
 
     Optional<Booking> findBySessionIdAndStudentId(Long sessionId, Long studentId);
+
+    /**
+     * Whether a student has a booking for any date of a class, ignoring the given status.
+     * With CANCELLED: whether they already used their free first class of it.
+     */
+    boolean existsByStudentIdAndSessionDanceClassIdAndStatusNot(Long studentId, Long danceClassId, BookingStatus status);
 }

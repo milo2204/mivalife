@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { getClassDates, registerForClass } from "../api";
+import { ApiError, getClassDates, registerForClass } from "../api";
+import FreeClassAlert from "./FreeClassAlert";
 import type { ClassDate, ClassMonth, DanceClass, RegistrationResponse } from "../types";
 
 interface RegisterModalProps {
@@ -17,14 +18,18 @@ interface Details {
 
 const EMPTY: Details = { firstName: "", lastName: "", email: "", phone: "" };
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** backend: Registrations.FREE_CLASS_USED */
+const FREE_CLASS_USED = "FREE_CLASS_USED";
 
 type MonthState = { kind: "loading" } | { kind: "ready"; data: ClassMonth } | { kind: "error"; message: string };
 
 type SubmitState =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "done"; result: RegistrationResponse }
-  | { kind: "error"; message: string };
+  | { kind: "done"; result: RegistrationResponse; paid: boolean }
+  | { kind: "error"; message: string }
+  // the email already used its free first class of this class: ask before registering as paid
+  | { kind: "freeClassUsed"; message: string };
 
 /** "2026-12" or "2026-12-08" -> [2026, 12, 8] (day 1 when missing) */
 function parts(value: string): [number, number, number] {
@@ -63,6 +68,17 @@ function monthCells(month: string): (string | null)[] {
   return cells;
 }
 
+/** "2026-12-08" -> "Tue, Dec 8" */
+function shortDate(date: string): string {
+  const [year, m, day] = parts(date);
+  return new Date(year, m - 1, day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** Identifies one picked date + time. */
+function pickKey(d: ClassDate): string {
+  return `${d.scheduleId}@${d.date}`;
+}
+
 function spotsText(spotsLeft: number): string {
   if (spotsLeft === 0) return "Full";
   return spotsLeft === 1 ? "1 spot left" : `${spotsLeft} spots left`;
@@ -70,11 +86,14 @@ function spotsText(spotsLeft: number): string {
 
 export default function RegisterModal({ danceClass, onClose }: RegisterModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // undefined = let the server pick (the first month open for registration)
   const [month, setMonth] = useState<string | undefined>(undefined);
   const [monthState, setMonthState] = useState<MonthState>({ kind: "loading" });
   const [reload, setReload] = useState(0);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selected, setSelected] = useState<ClassDate | null>(null);
+  // The day whose times are listed (days with more than one time)
+  const [focusedDate, setFocusedDate] = useState<string | null>(null);
+  // Every date + time picked so far, in any open month
+  const [picks, setPicks] = useState<Map<string, ClassDate>>(() => new Map());
   const [details, setDetails] = useState<Details>(EMPTY);
   const [submit, setSubmit] = useState<SubmitState>({ kind: "idle" });
 
@@ -96,6 +115,12 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
         if (cancelled) return;
         setMonthState({ kind: "ready", data });
         if (month === undefined) setMonth(data.month);
+        // Drop picks in this month that are no longer bookable (e.g. filled up, or the month was closed)
+        const open = new Set(data.dates.filter((d) => d.spotsLeft > 0).map(pickKey));
+        setPicks((prev) => {
+          const kept = [...prev].filter(([key, d]) => !d.date.startsWith(`${data.month}-`) || open.has(key));
+          return kept.length === prev.size ? prev : new Map(kept);
+        });
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -113,39 +138,63 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
   for (const d of data?.dates ?? []) {
     byDate.set(d.date, [...(byDate.get(d.date) ?? []), d]);
   }
-  const timesOnSelectedDate = selectedDate ? byDate.get(selectedDate) ?? [] : [];
+  const timesOnFocusedDate = focusedDate ? byDate.get(focusedDate) ?? [] : [];
+  const pickedDates = new Set([...picks.values()].map((p) => p.date));
+  const sortedPicks = [...picks.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
   function changeMonth(delta: number) {
     if (!shownMonth) return;
     setMonth(addMonths(shownMonth, delta));
-    setSelectedDate(null);
-    setSelected(null);
+    setFocusedDate(null); // picks are kept across months
   }
 
-  function pickDate(date: string) {
-    const times = byDate.get(date) ?? [];
-    setSelectedDate(date);
-    const open = times.filter((t) => t.spotsLeft > 0);
-    setSelected(open.length === 1 ? (open[0] ?? null) : null);
+  function togglePick(d: ClassDate) {
+    setPicks((prev) => {
+      const next = new Map(prev);
+      if (next.has(pickKey(d))) next.delete(pickKey(d));
+      else next.set(pickKey(d), d);
+      return next;
+    });
     if (submit.kind === "error") setSubmit({ kind: "idle" });
+  }
+
+  /** One time that day: toggle it. Several: list them so the student picks which. */
+  function clickDay(date: string) {
+    const times = byDate.get(date) ?? [];
+    const only = times.length === 1 ? times[0] : undefined;
+    if (only) {
+      setFocusedDate(null);
+      if (only.spotsLeft > 0) togglePick(only);
+    } else {
+      setFocusedDate(focusedDate === date ? null : date);
+    }
   }
 
   function update(event: ChangeEvent<HTMLInputElement>) {
     setDetails({ ...details, [event.target.name]: event.target.value });
   }
 
-  async function register(event: FormEvent<HTMLFormElement>) {
+  function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selected) return;
+    void send(false);
+  }
+
+  /** paidOk: the student confirmed they know their free first class of this class is used */
+  async function send(paidOk: boolean) {
+    if (picks.size === 0) return;
     setSubmit({ kind: "sending" });
     try {
       const result = await registerForClass(danceClass.id, {
-        scheduleId: selected.scheduleId,
-        date: selected.date,
+        picks: sortedPicks.map(({ scheduleId, date }) => ({ scheduleId, date })),
         ...details,
+        paidOk,
       });
-      setSubmit({ kind: "done", result });
+      setSubmit({ kind: "done", result, paid: paidOk });
     } catch (error) {
+      if (error instanceof ApiError && error.code === FREE_CLASS_USED) {
+        setSubmit({ kind: "freeClassUsed", message: error.message });
+        return;
+      }
       const message = error instanceof Error ? error.message : "Something went wrong. Please try again.";
       setSubmit({ kind: "error", message });
       setReload((n) => n + 1); // spots may have changed (e.g. the class just filled up)
@@ -182,9 +231,15 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
             <p className="notice notice--ok">You're registered!</p>
             <p>
               <strong>{submit.result.className}</strong>
-              <br />
-              {longDate(submit.result.date)} at {submit.result.time}
             </p>
+            <ul className="modal__dates">
+              {submit.result.dates.map((d) => (
+                <li key={d.startsAt}>
+                  {longDate(d.date)} at {d.time}
+                </li>
+              ))}
+            </ul>
+            {submit.paid && <p className="muted">These classes are charged at the regular price.</p>}
             <p className="muted">See you at the studio. Please arrive 10 minutes early.</p>
             <button type="button" className="btn" onClick={onClose}>
               Done
@@ -193,6 +248,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
         ) : (
           <>
             <div className="calendar">
+              {/* From this month to the last month an admin opened for registration */}
               <div className="calendar__nav">
                 <button
                   type="button"
@@ -241,14 +297,16 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
                       const full = times.every((t) => t.spotsLeft === 0);
                       const classes = ["calendar__day", "calendar__day--open"];
                       if (full) classes.push("calendar__day--full");
-                      if (date === selectedDate) classes.push("calendar__day--selected");
+                      const picked = pickedDates.has(date);
+                      if (picked) classes.push("calendar__day--selected");
+                      if (date === focusedDate) classes.push("calendar__day--focused");
                       return (
                         <button
                           key={date}
                           type="button"
                           className={classes.join(" ")}
-                          onClick={() => pickDate(date)}
-                          aria-pressed={date === selectedDate}
+                          onClick={() => clickDay(date)}
+                          aria-pressed={picked}
                           aria-label={`${longDate(date)}${full ? ", full" : ""}`}
                         >
                           {day}
@@ -258,33 +316,66 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
                 </div>
               )}
 
-              {data && data.dates.length === 0 && (
-                <p className="muted calendar__empty">No more dates this month. Try the next month.</p>
+              {data && !data.open && (
+                <p className="muted calendar__empty">
+                  Registration for {monthLabel(data.month)} isn't open yet. Please check back soon.
+                </p>
+              )}
+              {data && data.open && data.dates.length === 0 && (
+                <p className="muted calendar__empty">No more dates this month.</p>
               )}
             </div>
 
-            {selectedDate && (
+            {focusedDate && timesOnFocusedDate.length > 0 && (
               <div className="times">
-                <p className="times__label">{longDate(selectedDate)}</p>
+                <p className="times__label">{longDate(focusedDate)}: pick one or more times</p>
                 <div className="times__list">
-                  {timesOnSelectedDate.map((t) => (
-                    <button
-                      key={t.scheduleId}
-                      type="button"
-                      className={selected?.scheduleId === t.scheduleId ? "time time--selected" : "time"}
-                      disabled={t.spotsLeft === 0}
-                      onClick={() => setSelected(t)}
-                      aria-pressed={selected?.scheduleId === t.scheduleId}
-                    >
-                      <strong>{t.time}</strong>
-                      <span>{spotsText(t.spotsLeft)}</span>
-                    </button>
-                  ))}
+                  {timesOnFocusedDate.map((t) => {
+                    const picked = picks.has(pickKey(t));
+                    return (
+                      <button
+                        key={t.scheduleId}
+                        type="button"
+                        className={picked ? "time time--selected" : "time"}
+                        disabled={t.spotsLeft === 0}
+                        onClick={() => togglePick(t)}
+                        aria-pressed={picked}
+                      >
+                        <strong>{t.time}</strong>
+                        <span>{spotsText(t.spotsLeft)}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {selected ? (
+            {sortedPicks.length > 0 && (
+              <div className="picks">
+                <p className="times__label">
+                  {sortedPicks.length === 1 ? "1 date selected" : `${sortedPicks.length} dates selected`}
+                </p>
+                <ul className="picks__list">
+                  {sortedPicks.map((p) => (
+                    <li key={pickKey(p)} className="pick">
+                      <span>
+                        {shortDate(p.date)} · {p.time}
+                      </span>
+                      <button
+                        type="button"
+                        className="pick__remove"
+                        onClick={() => togglePick(p)}
+                        aria-label={`Remove ${longDate(p.date)} at ${p.time}`}
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {sortedPicks.length > 0 ? (
               <form className="form modal__form" onSubmit={register}>
                 <label>
                   First name
@@ -335,19 +426,34 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
                 </label>
                 <div className="form__full form__footer">
                   <button type="submit" className="btn" disabled={submit.kind === "sending"}>
-                    {submit.kind === "sending" ? "Registering…" : `Register for ${selected.time}`}
+                    {submit.kind === "sending"
+                      ? "Registering…"
+                      : sortedPicks.length === 1
+                        ? "Register for 1 class"
+                        : `Register for ${sortedPicks.length} classes`}
                   </button>
                   {submit.kind === "error" && <p className="notice notice--error">{submit.message}</p>}
                 </div>
               </form>
             ) : (
-              !selectedDate &&
+              !focusedDate &&
               data &&
-              data.dates.length > 0 && <p className="muted modal__hint">Pick a highlighted date to register.</p>
+              data.dates.length > 0 && (
+                <p className="muted modal__hint">Pick one or more highlighted dates to register.</p>
+              )
             )}
           </>
         )}
       </div>
+
+      {submit.kind === "freeClassUsed" && (
+        <FreeClassAlert
+          className={danceClass.name}
+          message={submit.message}
+          onContinue={() => void send(true)}
+          onCancel={() => setSubmit({ kind: "idle" })}
+        />
+      )}
     </dialog>,
     document.body,
   );

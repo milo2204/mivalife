@@ -1,8 +1,11 @@
 package com.miva.registrations;
 
-import java.time.Instant;
-import java.time.LocalDate;
+import java.util.List;
 
-/** Reply to POST /api/classes/{id}/registrations. Mirrored by RegistrationResponse in frontend/src/types.ts. */
-public record RegistrationResponse(String status, String className, LocalDate date, String time, Instant startsAt) {
+/**
+ * Reply to POST /api/classes/{id}/registrations. Mirrored by RegistrationResponse in frontend/src/types.ts.
+ *
+ * @param dates every date booked, soonest first
+ */
+public record RegistrationResponse(String status, String className, List<BookedDate> dates) {
 }

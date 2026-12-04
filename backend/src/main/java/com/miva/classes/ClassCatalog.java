@@ -1,5 +1,6 @@
 package com.miva.classes;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,7 +20,7 @@ import com.miva.domain.DanceClassRepository;
 /**
  * The studio's class list, read from the database (tables dance_class, class_category, class_schedule)
  * and turned into the JSON shape the website expects (com.miva.classes.DanceClass).
- * To change classes or times, add a Flyway migration (see docs/database.md).
+ * Classes and weekly times are managed on the admin page (/admin.html, API in com.miva.admin).
  */
 @Service
 @Transactional(readOnly = true)
@@ -30,21 +32,28 @@ public class ClassCatalog {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 
     private final DanceClassRepository classes;
+    private final Clock clock;
 
-    public ClassCatalog(DanceClassRepository classes) {
+    /** clock: the system clock unless a Clock bean exists (tests pin "today" with one). */
+    public ClassCatalog(DanceClassRepository classes, ObjectProvider<Clock> clock) {
         this.classes = classes;
+        this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
     public List<DanceClass> findAll() {
-        LocalDate today = LocalDate.now(STUDIO_ZONE);
+        LocalDate today = today();
         return classes.findByActiveTrueOrderBySortOrderAsc().stream()
                 .map(c -> toApi(c, today))
                 .toList();
     }
 
     public Optional<DanceClass> findById(String slug) {
-        LocalDate today = LocalDate.now(STUDIO_ZONE);
+        LocalDate today = today();
         return classes.findBySlugAndActiveTrue(slug).map(c -> toApi(c, today));
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(STUDIO_ZONE));
     }
 
     private static DanceClass toApi(DanceClassEntity c, LocalDate today) {
