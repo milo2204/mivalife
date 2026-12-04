@@ -85,7 +85,9 @@ chmod +x deploy.sh
 
 ## Local database
 
-The backend and its tests need PostgreSQL on your laptop (the server has its own, from Step 3
+The tests don't need this: they start their own throwaway PostgreSQL (see
+`backend/src/test/java/com/miva/TestDatabase.java`), so `./deploy.sh` works without any local
+database. Only `./mvnw spring-boot:run` needs PostgreSQL on your laptop (the server has its own, from Step 3
 of the hosting guide). One-time setup on a Mac:
 
 ```bash
@@ -154,13 +156,21 @@ It is off until you add these lines to `/etc/miva/miva.env` on the server and ru
 `sudo systemctl restart miva`:
 
 ```bash
-MIVA_NOTIFY_TO=you@example.com          # who gets the email; comma-separate for several
-MIVA_NOTIFY_FROM=you@example.com        # sender; most providers require your own address
-SPRING_MAIL_HOST=smtp.gmail.com         # your email provider's SMTP server
+# Who gets the email (comma-separate for several)
+MIVA_NOTIFY_TO=you@example.com
+# Sender; most providers require your own address
+MIVA_NOTIFY_FROM=you@example.com
+# Your email provider's SMTP server
+SPRING_MAIL_HOST=smtp.gmail.com
 SPRING_MAIL_PORT=587
 SPRING_MAIL_USERNAME=you@example.com
-SPRING_MAIL_PASSWORD=your-app-password  # Gmail: an app password, not your normal password
+# Gmail: an app password, not your normal password
+SPRING_MAIL_PASSWORD=your-app-password
 ```
+
+Keep each comment on its own line. systemd reads everything after `=` as the value, so a
+comment at the end of a line becomes part of it, and a bad `SPRING_MAIL_PORT` stops the app
+from starting.
 
 The Gmail values are an example: Gmail needs 2-step verification turned on to create an app
 password (Google Account > Security > App passwords). Other providers list their SMTP host and
