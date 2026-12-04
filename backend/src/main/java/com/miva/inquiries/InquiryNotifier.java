@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -46,11 +48,22 @@ public class InquiryNotifier {
         this.zone = ZoneId.of(zone);
     }
 
+    /** One line in the log at startup saying whether the email is on, and if not, what is missing. */
+    @EventListener(ApplicationReadyEvent.class)
+    public void logSetup() {
+        String missing = missingSettings();
+        if (missing.isEmpty()) {
+            log.info("INQUIRY email is ON: new inquiries go to {}", to);
+        } else {
+            log.warn("INQUIRY email is OFF: {} not set (see README, \"Email when someone sends the contact form\")", missing);
+        }
+    }
+
     @Async
     public void newInquiry(InquiryEntity inquiry) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (to.isEmpty() || sender == null) {
-            log.debug("Inquiry email is off (set MIVA_NOTIFY_TO and SPRING_MAIL_HOST to turn it on)");
+            log.info("INQUIRY #{} not emailed: {} not set", inquiry.getId(), missingSettings());
             return;
         }
         try {
@@ -60,6 +73,17 @@ public class InquiryNotifier {
             log.error("INQUIRY #{} saved, but the notification email to {} failed: {}",
                     inquiry.getId(), to, e.getMessage());
         }
+    }
+
+    private String missingSettings() {
+        StringBuilder missing = new StringBuilder();
+        if (to.isEmpty()) {
+            missing.append("MIVA_NOTIFY_TO");
+        }
+        if (mailSender.getIfAvailable() == null) {
+            missing.append(missing.isEmpty() ? "" : " and ").append("SPRING_MAIL_HOST");
+        }
+        return missing.toString();
     }
 
     SimpleMailMessage message(InquiryEntity inquiry) {

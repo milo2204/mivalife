@@ -22,7 +22,7 @@ erDiagram
 
 | Table | Entity | What it holds |
 |---|---|---|
-| [`class_category`](#class_category) | `ClassCategory` | Groups shown as website filters ("Barre & Ballet", "Latin & Urban") |
+| [`class_category`](#class_category) | `ClassCategory` | Groups shown as website filters ("MIVA Fitness", "Latin & Urban") |
 | [`dance_class`](#dance_class) | `DanceClassEntity` | A class style; `slug` is the id the API uses (`/api/classes/bachata`) |
 | [`instructor`](#instructor) | `Instructor` | People who teach |
 | [`class_schedule`](#class_schedule) | `ClassSchedule` | Weekly recurring slot and its usual instructor |

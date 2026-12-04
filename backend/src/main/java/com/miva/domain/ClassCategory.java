@@ -7,7 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** A group of classes, e.g. "Barre & Ballet". Table: class_category */
+/** A group of classes, e.g. "MIVA Fitness". Table: class_category */
 @Entity
 @Table(name = "class_category")
 public class ClassCategory {

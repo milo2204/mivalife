@@ -20,7 +20,7 @@ miva/
 │   │   ├── classes/          GET  /api/classes, GET /api/classes/{id} (read from the database)
 │   │   ├── inquiries/        POST /api/inquiries (contact form, saved in the database, emailed to you)
 │   │   └── domain/           JPA entities + repositories, one per table
-│   └── src/main/resources/db/migration/   Flyway SQL migrations (V1 tables, V2 sample classes)
+│   └── src/main/resources/db/migration/   Flyway SQL migrations (V1 tables, V2 sample classes, V3 category rename)
 ├── docs/database.md          table diagram, rules, how to change the database
 └── deploy.sh                 build + copy to the server + restart
 ```
@@ -166,6 +166,16 @@ SPRING_MAIL_PORT=587
 SPRING_MAIL_USERNAME=you@example.com
 # Gmail: an app password, not your normal password
 SPRING_MAIL_PASSWORD=your-app-password
+```
+
+The service must load that file. Check with `systemctl cat miva | grep EnvironmentFile`; if it
+prints nothing, add it once:
+
+```bash
+sudo mkdir -p /etc/systemd/system/miva.service.d
+printf '[Service]\nEnvironmentFile=/etc/miva/miva.env\n' | sudo tee /etc/systemd/system/miva.service.d/env.conf
+sudo systemctl daemon-reload && sudo systemctl restart miva
+sudo journalctl -u miva -n 100 --no-pager | grep -E "INQUIRY email|APPLICATION FAILED"
 ```
 
 Keep each comment on its own line. systemd reads everything after `=` as the value, so a

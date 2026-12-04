@@ -7,7 +7,7 @@ import java.util.List;
  *
  * @param id          URL-friendly key, e.g. "bachata"
  * @param name        display name
- * @param category    "Barre & Ballet" or "Latin & Urban"
+ * @param category    "MIVA Fitness" or "Latin & Urban"
  * @param description one or two sentences for the website
  * @param level       who it is for
  * @param durationMin length of one session in minutes
