@@ -20,7 +20,7 @@ miva/
 │   │   ├── classes/          GET  /api/classes, GET /api/classes/{id} (read from the database)
 │   │   ├── inquiries/        POST /api/inquiries (contact form, saved in the database, emailed to you)
 │   │   └── domain/           JPA entities + repositories, one per table
-│   └── src/main/resources/db/migration/   Flyway SQL migrations (V1 tables, V2 sample classes)
+│   └── src/main/resources/db/migration/   Flyway SQL migrations (V1 tables, V2 sample classes, V3 category rename)
 ├── docs/database.md          table diagram, rules, how to change the database
 └── deploy.sh                 build + copy to the server + restart
 ```
