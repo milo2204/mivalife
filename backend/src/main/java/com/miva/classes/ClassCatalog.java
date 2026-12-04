@@ -25,7 +25,7 @@ import com.miva.domain.DanceClassRepository;
 public class ClassCatalog {
 
     /** The studio's time zone: decides which date counts as "today" for schedule validity. */
-    static final ZoneId STUDIO_ZONE = ZoneId.of("America/New_York");
+    public static final ZoneId STUDIO_ZONE = ZoneId.of("America/New_York");
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 

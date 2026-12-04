@@ -1,4 +1,12 @@
-import type { DanceClass, Inquiry, InquiryResponse, ProblemDetail } from "./types";
+import type {
+  ClassMonth,
+  DanceClass,
+  Inquiry,
+  InquiryResponse,
+  ProblemDetail,
+  Registration,
+  RegistrationResponse,
+} from "./types";
 
 // All calls are relative ("/api/..."), so the same code works in development
 // (Vite proxy) and in production (Nginx proxy). No CORS setup needed.
@@ -41,5 +49,18 @@ export function sendInquiry(inquiry: Inquiry): Promise<InquiryResponse> {
   return request<InquiryResponse>("/api/inquiries", {
     method: "POST",
     body: JSON.stringify(inquiry),
+  });
+}
+
+/** Bookable dates of one class in a month ("2026-12"); no month = this month. */
+export function getClassDates(classId: string, month?: string): Promise<ClassMonth> {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  return request<ClassMonth>(`/api/classes/${encodeURIComponent(classId)}/dates${query}`);
+}
+
+export function registerForClass(classId: string, registration: Registration): Promise<RegistrationResponse> {
+  return request<RegistrationResponse>(`/api/classes/${encodeURIComponent(classId)}/registrations`, {
+    method: "POST",
+    body: JSON.stringify(registration),
   });
 }

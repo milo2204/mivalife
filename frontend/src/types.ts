@@ -36,3 +36,43 @@ export interface ProblemDetail {
 
 /** Loading state for data fetched from the API */
 export type LoadStatus = "loading" | "ready" | "error";
+
+/** backend: com.miva.registrations.ClassDate (one bookable date in the registration calendar) */
+export interface ClassDate {
+  scheduleId: number;
+  /** "2026-12-08", the day in the studio's time zone */
+  date: string;
+  /** "7:30 PM" */
+  time: string;
+  startsAt: string;
+  spotsLeft: number;
+}
+
+/** backend: com.miva.registrations.ClassMonth (GET /api/classes/{id}/dates?month=2026-12) */
+export interface ClassMonth {
+  classId: string;
+  /** "2026-12" */
+  month: string;
+  firstMonth: string;
+  lastMonth: string;
+  dates: ClassDate[];
+}
+
+/** backend: com.miva.registrations.Registration (request body of POST /api/classes/{id}/registrations) */
+export interface Registration {
+  scheduleId: number;
+  date: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+}
+
+/** backend: com.miva.registrations.RegistrationResponse */
+export interface RegistrationResponse {
+  status: "registered";
+  className: string;
+  date: string;
+  time: string;
+  startsAt: string;
+}

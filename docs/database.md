@@ -435,6 +435,29 @@ A student's spot in a class session. Also holds the waitlist.
 
 A student can book the same session only once.
 
+The website's **Register** button (on each class card) fills this table: the student picks a date in
+the calendar and gives their name and email. The app finds or creates the `student` (matched by
+email), creates the `class_session` for that date the first time someone books it, and adds a
+`BOOKED` row. It refuses the booking when the session is full (`BOOKED` + `ATTENDED` rows reach
+`capacity`) or the session is `CANCELLED`, and offers dates up to 60 days ahead.
+To close a date (holiday, instructor away), set its `class_session` to `CANCELLED`; if nobody has
+booked that date yet there is no row, so insert one with `status = 'CANCELLED'` (see `class_session` above).
+
+### Who is booked
+
+```sql
+-- Upcoming registrations, soonest first
+SELECT to_char(s.starts_at AT TIME ZONE 'America/New_York', 'Dy Mon DD HH12:MI AM') AS class_time,
+       dc.name AS class, st.first_name || ' ' || st.last_name AS student, st.email, st.phone,
+       to_char(b.booked_at AT TIME ZONE 'America/New_York', 'Mon DD HH12:MI AM') AS registered
+FROM booking b
+JOIN class_session s ON s.id = b.session_id
+JOIN dance_class dc ON dc.id = s.dance_class_id
+JOIN student st ON st.id = b.student_id
+WHERE b.status = 'BOOKED' AND s.starts_at >= now()
+ORDER BY s.starts_at, b.booked_at;
+```
+
 ```sql
 -- Create: book Ana into Tuesday's Bachata
 INSERT INTO booking (session_id, student_id)

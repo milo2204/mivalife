@@ -194,7 +194,8 @@ sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, me
 
 ## Next ideas
 
-- Booking pages and an admin page for students, instructors and bookings.
+- Email the studio (and the student) when someone registers for a class.
+- An admin page for students, instructors and bookings.
 - Memberships, class packs and payments.
 - Instructor bios and photos, pricing, a class-pass purchase flow.
 - Admin page to edit the schedule.
