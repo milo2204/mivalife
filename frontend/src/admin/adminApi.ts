@@ -1,0 +1,96 @@
+import { ApiError } from "../api";
+import type { ProblemDetail } from "../types";
+import type {
+  AdminCategory,
+  AdminClass,
+  AdminOptions,
+  CategoryForm,
+  ClassForm,
+  ClassUsage,
+  MonthStatus,
+  PaymentResult,
+  PaymentStatus,
+  RegisteredStudent,
+  SessionInfo,
+  SlotForm,
+} from "./adminTypes";
+
+// The admin page's calls. Sign-in lives in an HTTP-only session cookie the browser sends by itself.
+// Changes (POST, PUT, DELETE) also need the CSRF token: the server puts it in the XSRF-TOKEN cookie
+// (on GET /api/auth/session) and expects it back in the X-XSRF-TOKEN header.
+
+function csrfToken(): string | undefined {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return match?.[1] ? decodeURIComponent(match[1]) : undefined;
+}
+
+async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET") {
+    const token = csrfToken();
+    if (token) headers["X-XSRF-TOKEN"] = token;
+  }
+  const response = await fetch(path, {
+    method,
+    headers,
+    credentials: "same-origin",
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    let message =
+      response.status === 401
+        ? "Please sign in."
+        : response.status === 403
+          ? "Your account isn't allowed to do that."
+          : `Request failed (${response.status})`;
+    let code: string | undefined;
+    try {
+      const problem = (await response.json()) as ProblemDetail;
+      if (problem.detail) message = problem.detail;
+      code = problem.code;
+    } catch {
+      // no JSON body
+    }
+    throw new ApiError(message, response.status, code);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+export const getSession = () => call<SessionInfo>("/api/auth/session");
+export const signIn = (email: string, password: string) =>
+  call<SessionInfo>("/api/auth/login", "POST", { email, password });
+export const signOut = () => call<void>("/api/auth/logout", "POST");
+
+export const getClasses = () => call<AdminClass[]>("/api/admin/classes");
+export const getOptions = () => call<AdminOptions>("/api/admin/options");
+export const addClass = (form: ClassForm) => call<AdminClass>("/api/admin/classes", "POST", form);
+export const updateClass = (id: number, form: ClassForm) =>
+  call<AdminClass>(`/api/admin/classes/${id}`, "PUT", form);
+export const getCategories = () => call<AdminCategory[]>("/api/admin/categories");
+export const addCategory = (form: CategoryForm) => call<AdminCategory[]>("/api/admin/categories", "POST", form);
+export const updateCategory = (id: number, form: CategoryForm) =>
+  call<AdminCategory[]>(`/api/admin/categories/${id}`, "PUT", form);
+/** Only an empty category can be deleted; otherwise the error lists its classes. */
+export const deleteCategory = (id: number) => call<AdminCategory[]>(`/api/admin/categories/${id}`, "DELETE");
+export const getClassUsage =(id: number) => call<ClassUsage>(`/api/admin/classes/${id}/usage`);
+/** Deletes the class with its weekly times, dates and every registration for it. */
+export const deleteClass = (id: number) => call<ClassUsage>(`/api/admin/classes/${id}`, "DELETE");
+export const addSlot =(classId: number, form: SlotForm) =>
+  call<AdminClass>(`/api/admin/classes/${classId}/schedules`, "POST", form);
+export const removeSlot = (slotId: number) => call<AdminClass>(`/api/admin/schedules/${slotId}`, "DELETE");
+
+export const getMonths = () => call<MonthStatus[]>("/api/admin/registration-months");
+export const openMonth = (month: string) =>
+  call<MonthStatus[]>(`/api/admin/registration-months/${encodeURIComponent(month)}`, "POST");
+export const closeMonth = (month: string) =>
+  call<MonthStatus[]>(`/api/admin/registration-months/${encodeURIComponent(month)}`, "DELETE");
+
+/** Everyone who registered, with their dates and how they pay (admins only) */
+export const getStudents = () => call<RegisteredStudent[]>("/api/admin/students");
+
+/** Paid (VERIFIED) or Not paid (NOT_VERIFIED) emails the student; PENDING (undo) sends nothing. Admins only. */
+export const markPayment = (studentId: number, status: PaymentStatus, bookingIds: number[]) =>
+  call<PaymentResult>(`/api/admin/students/${studentId}/payment`, "POST", { status, bookingIds });

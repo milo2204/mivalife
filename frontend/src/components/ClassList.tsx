@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import type { DanceClass, LoadStatus } from "../types";
 import ClassCard from "./ClassCard";
+import RegisterModal from "./RegisterModal";
+import RescheduleModal from "./RescheduleModal";
 
 const ALL = "All";
 
@@ -11,6 +13,10 @@ interface ClassListProps {
 
 export default function ClassList({ classes, status }: ClassListProps) {
   const [filter, setFilter] = useState<string>(ALL);
+  // "Register Mixed Classes": one calendar with every class
+  const [registeringMixed, setRegisteringMixed] = useState(false);
+  // "Reschedule Classes": find your registration and move a class to another date
+  const [rescheduling, setRescheduling] = useState(false);
 
   const categories = useMemo(() => [ALL, ...new Set(classes.map((c) => c.category))], [classes]);
   const visible = filter === ALL ? classes : classes.filter((c) => c.category === filter);
@@ -19,7 +25,19 @@ export default function ClassList({ classes, status }: ClassListProps) {
     <section className="section" id="classes">
       <div className="container">
         <div className="section__head">
-          <h2>Classes</h2>
+          <div className="section__title">
+            <h2>Classes</h2>
+            {status === "ready" && classes.length > 0 && (
+              <div className="section__actions">
+                <button type="button" className="btn btn--small" onClick={() => setRegisteringMixed(true)}>
+                  Register Classes
+                </button>
+                <button type="button" className="btn btn--small btn--outline-light" onClick={() => setRescheduling(true)}>
+                  Reschedule Classes
+                </button>
+              </div>
+            )}
+          </div>
           {status === "ready" && (
             <div className="filters" role="tablist" aria-label="Filter classes">
               {categories.map((category) => (
@@ -50,6 +68,9 @@ export default function ClassList({ classes, status }: ClassListProps) {
             <ClassCard key={c.id} danceClass={c} />
           ))}
         </div>
+
+        {registeringMixed && <RegisterModal onClose={() => setRegisteringMixed(false)} />}
+        {rescheduling && <RescheduleModal onClose={() => setRescheduling(false)} />}
       </div>
     </section>
   );

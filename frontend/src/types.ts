@@ -10,6 +10,20 @@ export interface DanceClass {
   level: string;
   durationMin: number;
   schedule: string[];
+  /** the same weekly times, with spots left and capacity of each one's next date */
+  slots: ClassSlot[];
+}
+
+/** backend: com.miva.classes.ClassSlot */
+export interface ClassSlot {
+  /** "Tue 7:30 PM" */
+  label: string;
+  /** "2026-12-08", or null if this time has no date in the coming weeks */
+  nextDate: string | null;
+  /** spots left on nextDate (0 = full), null without a next date */
+  spotsLeft: number | null;
+  /** total spots */
+  capacity: number;
 }
 
 /** backend: com.miva.inquiries.Inquiry (request body of POST /api/inquiries) */
@@ -48,11 +62,21 @@ export interface ClassDate {
   time: string;
   startsAt: string;
   spotsLeft: number;
+  /** total spots of that date */
+  capacity: number;
+  /** class slug, e.g. "bachata" */
+  classId: string;
+  /** e.g. "Bachata" */
+  className: string;
 }
 
-/** backend: com.miva.registrations.ClassMonth (GET /api/classes/{id}/dates?month=2026-12) */
+/**
+ * backend: com.miva.registrations.ClassMonth
+ * (GET /api/classes/{id}/dates?month=2026-12, or GET /api/calendar for every class)
+ */
 export interface ClassMonth {
-  classId: string;
+  /** null in the every-class calendar */
+  classId: string | null;
   /** "2026-12" */
   month: string;
   /** the current month */
@@ -72,7 +96,8 @@ export interface ClassPick {
 }
 
 /**
- * backend: com.miva.registrations.Registration (request body of POST /api/classes/{id}/registrations).
+ * backend: com.miva.registrations.Registration (request body of POST /api/classes/{id}/registrations
+ * and POST /api/registrations).
  * Books every pick or none of them.
  */
 export interface Registration {
@@ -86,19 +111,110 @@ export interface Registration {
    * register anyway. When false and it is used, the server answers 409 with code "FREE_CLASS_USED".
    */
   paidOk: boolean;
+  /** chosen on the payment page; required unless there is nothing to pay (400 otherwise) */
+  paymentMethod: PaymentMethod | null;
 }
 
-/** backend: com.miva.registrations.BookedDate */
+/** backend: com.miva.domain.PaymentMethod */
+export type PaymentMethod = "IN_PERSON" | "ZELLE";
+
+/**
+ * backend: com.miva.registrations.Rate. Which price a date gets:
+ * the first class of a class is free; each full group of 4 dates of a class in one registration
+ * (a bundle) gets the 4-class rate per date; leftover dates get the regular price.
+ */
+export type Rate = "FREE_FIRST_CLASS" | "FOUR_CLASS_RATE" | "REGULAR";
+
+/** backend: com.miva.registrations.BookedDate (a booked date, or a quoted one) */
 export interface BookedDate {
   date: string;
   time: string;
   startsAt: string;
+  className: string;
+  /** US dollars, e.g. 16; null = the class has no price set yet */
+  price: number | null;
+  rate: Rate;
+  /** which 4-class bundle of its class this date is in (1, 2, ...); null = not in a bundle */
+  bundle: number | null;
 }
 
 /** backend: com.miva.registrations.RegistrationResponse */
 export interface RegistrationResponse {
   status: "registered";
+  /** the class booked, or several joined, e.g. "Bachata and Ballet" */
   className: string;
   /** soonest first */
   dates: BookedDate[];
+  /** US dollars; null when a class has no price set yet */
+  total: number | null;
+  /** null when there was nothing to pay */
+  paymentMethod: PaymentMethod | null;
+  /** a Zelle receipt came with the registration (emailed to the studio, never saved) */
+  receiptReceived: boolean;
+}
+
+/** backend: com.miva.registrations.QuoteRequest (POST /api/registrations/quote) */
+export interface QuoteRequest {
+  picks: ClassPick[];
+  /** decides the free first class; empty = a new student */
+  email: string;
+}
+
+/** backend: com.miva.registrations.Quote: what the picks would cost, before booking */
+export interface Quote {
+  /** soonest first */
+  dates: BookedDate[];
+  /** US dollars; null when a class has no price set yet */
+  total: number | null;
+}
+
+/** backend: com.miva.registrations.RescheduleLookup (POST /api/reschedule/lookup) */
+export interface RescheduleLookup {
+  /** the email the student registered with, or their first and last name */
+  query: string;
+}
+
+/** backend: com.miva.registrations.ScheduledClass: one upcoming class, in "Reschedule Classes" */
+export interface ScheduledClass {
+  bookingId: number;
+  /** class slug, e.g. "bachata": its calendar is getClassDates(classId) */
+  classId: string;
+  className: string;
+  scheduleId: number;
+  /** "2027-03-02" */
+  date: string;
+  /** "7:30 PM" */
+  time: string;
+  startsAt: string;
+  /** the latest date it can be moved to: 30 days after registering, "2027-03-31" */
+  lastDate: string;
+  /** why it can't be moved now; null = it can */
+  cannotChange: string | null;
+}
+
+/** backend: com.miva.registrations.StudentClasses */
+export interface StudentClasses {
+  firstName: string;
+  /** upcoming, soonest first */
+  classes: ScheduledClass[];
+}
+
+/** backend: com.miva.registrations.RescheduleRequest (POST /api/reschedule) */
+export interface RescheduleRequest {
+  /** the same email or name used to find the student */
+  query: string;
+  bookingId: number;
+  scheduleId: number;
+  date: string;
+}
+
+/** backend: com.miva.registrations.RescheduleResult */
+export interface RescheduleResult {
+  className: string;
+  fromDate: string;
+  fromTime: string;
+  toDate: string;
+  toTime: string;
+  /** the student's classes after the move */
+  student: StudentClasses;
 }

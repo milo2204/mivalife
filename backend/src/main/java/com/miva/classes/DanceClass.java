@@ -12,6 +12,7 @@ import java.util.List;
  * @param level       who it is for
  * @param durationMin length of one session in minutes
  * @param schedule    weekly time slots, e.g. "Mon 7:00 PM"
+ * @param slots       the same weekly times, with spots left and capacity of each one's next date
  */
 public record DanceClass(
         String id,
@@ -20,5 +21,6 @@ public record DanceClass(
         String description,
         String level,
         int durationMin,
-        List<String> schedule) {
+        List<String> schedule,
+        List<ClassSlot> slots) {
 }

@@ -1,0 +1,558 @@
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { getStudents, markPayment } from "./adminApi";
+import type { PaymentStatus, RegisteredBooking, RegisteredStudent } from "./adminTypes";
+import { money, shortDay, shortInstant } from "./format";
+import PaymentConfirmModal, { type PaymentChange } from "./PaymentConfirmModal";
+
+interface StudentsPanelProps {
+  /** the admin can mark payments Paid / Not paid (payments.verify) */
+  canMarkPayments: boolean;
+  onError: (error: unknown) => string;
+}
+
+type PaymentFilter = "ALL" | "IN_PERSON" | "ZELLE" | "FREE";
+
+const FILTERS: { value: PaymentFilter; label: string }[] = [
+  { value: "ALL", label: "All" },
+  { value: "IN_PERSON", label: "In person" },
+  { value: "ZELLE", label: "Paid through Zelle" },
+  { value: "FREE", label: "Free classes only" },
+];
+
+const STATUS: Record<RegisteredBooking["status"], string> = {
+  BOOKED: "Booked",
+  WAITLISTED: "Waitlisted",
+  CANCELLED: "Cancelled",
+  ATTENDED: "Attended",
+  NO_SHOW: "No-show",
+};
+
+const PAYMENT_CHECK: Record<PaymentStatus, string> = {
+  PENDING: "Not checked",
+  VERIFIED: "Paid",
+  NOT_VERIFIED: "Not paid",
+};
+
+/** "In person (pay at studio)", "Zelle (paid)", or "Free" */
+function paymentText(method: RegisteredBooking["paymentMethod"]): string {
+  if (method === "IN_PERSON") return "In person (pay at studio)";
+  if (method === "ZELLE") return "Zelle (paid)";
+  return "Free";
+}
+
+function priceText(price: number | null): string {
+  if (price === null) return "To be confirmed";
+  return price === 0 ? "Free" : money(price);
+}
+
+function matches(student: RegisteredStudent, filter: PaymentFilter, search: string): boolean {
+  if (filter === "FREE" ? student.paymentMethods.length > 0 : filter !== "ALL" && !student.paymentMethods.includes(filter)) {
+    return false;
+  }
+  const words = search.trim().toLowerCase();
+  if (!words) return true;
+  return [student.name, student.email, student.phone ?? "", ...student.bookings.map((b) => b.className)]
+    .some((text) => text.toLowerCase().includes(words));
+}
+
+/** Which booked dates to show: one class ("" = all) between two days ("" = no limit), "2027-01-05" format. */
+interface DateFilter {
+  className: string;
+  from: string;
+  to: string;
+}
+
+const NO_DATE_FILTER: DateFilter = { className: "", from: "", to: "" };
+
+/** The student's bookings of that class on those dates (all of them when nothing is chosen). */
+function bookingsIn(student: RegisteredStudent, f: DateFilter): RegisteredBooking[] {
+  return student.bookings.filter(
+    (b) =>
+      (!f.className || b.className === f.className) && (!f.from || b.date >= f.from) && (!f.to || b.date <= f.to),
+  );
+}
+
+/** A student's row: only the bookings that match the class and date filters. */
+interface Row {
+  student: RegisteredStudent;
+  bookings: RegisteredBooking[];
+  /** bookings holding a spot (not cancelled) */
+  classes: number;
+  /** their prices added up; null = a price is still to be confirmed */
+  total: number | null;
+  /** the row's bookings that can be marked Paid / Not paid (something to pay, not cancelled) */
+  toPay: RegisteredBooking[];
+}
+
+function rowOf(student: RegisteredStudent, bookings: RegisteredBooking[]): Row {
+  const holding = bookings.filter((b) => b.status !== "CANCELLED");
+  const total = holding.some((b) => b.price === null) ? null : holding.reduce((sum, b) => sum + (b.price ?? 0), 0);
+  return { student, bookings, classes: holding.length, total, toPay: bookings.filter((b) => b.toPay) };
+}
+
+/** "2 paid · 1 not paid · 1 not checked" for a student's classes with something to pay */
+function checkSummary(toPay: RegisteredBooking[]): string {
+  if (toPay.length === 0) return "Nothing to pay";
+  const parts: string[] = [];
+  const add = (status: PaymentStatus, label: string) => {
+    const n = toPay.filter((b) => b.paymentStatus === status).length;
+    if (n > 0) parts.push(`${n} ${label}`);
+  };
+  add("VERIFIED", "paid");
+  add("NOT_VERIFIED", "not paid");
+  add("PENDING", "not checked");
+  return parts.join(" · ");
+}
+
+/** One line under "Show classes": a single booked class, or the classes of one 4-class bundle. */
+interface ClassLine {
+  key: string;
+  /** bought as a 4-class bundle */
+  bundle: boolean;
+  /** soonest first */
+  bookings: RegisteredBooking[];
+  /** the soonest booking: class name, payment method, registration time */
+  first: RegisteredBooking;
+  /** those that can be marked Paid / Not paid */
+  toPay: RegisteredBooking[];
+}
+
+/** Puts a bundle's bookings on one line; other bookings keep a line each, in the given order. */
+function linesOf(bookings: RegisteredBooking[]): ClassLine[] {
+  const lines: ClassLine[] = [];
+  const bundles = new Map<string, ClassLine>();
+  for (const b of bookings) {
+    const existing = b.bundleId ? bundles.get(b.bundleId) : undefined;
+    if (existing) {
+      existing.bookings.push(b);
+      continue;
+    }
+    const line: ClassLine = {
+      key: b.bundleId ?? `booking-${b.id}`,
+      bundle: Boolean(b.bundleId),
+      bookings: [b],
+      first: b,
+      toPay: [],
+    };
+    if (b.bundleId) bundles.set(b.bundleId, line);
+    lines.push(line);
+  }
+  for (const line of lines) {
+    line.bookings.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    line.first = line.bookings[0] ?? line.first;
+    line.toPay = line.bookings.filter((b) => b.toPay);
+  }
+  return lines;
+}
+
+/** The line's price: one date's price, or the bundle's total */
+function linePrice(line: ClassLine): string {
+  const holding = line.bookings.filter((b) => b.status !== "CANCELLED");
+  if (!line.bundle) return priceText(line.first.price);
+  if (holding.some((b) => b.price === null)) return "To be confirmed";
+  return money(holding.reduce((sum, b) => sum + (b.price ?? 0), 0));
+}
+
+/** The line's payment check when every class to pay has the same one; null when they differ */
+function lineStatus(line: ClassLine): PaymentStatus | null {
+  const first = line.toPay[0]?.paymentStatus ?? "PENDING";
+  return line.toPay.every((b) => b.paymentStatus === first) ? first : null;
+}
+
+/** The booking statuses on a line: "Booked", or e.g. "3 Booked · 1 Cancelled" when they differ */
+function lineBookingStatus(line: ClassLine): string {
+  const counts = new Map<RegisteredBooking["status"], number>();
+  line.bookings.forEach((b) => counts.set(b.status, (counts.get(b.status) ?? 0) + 1));
+  if (counts.size === 1) return STATUS[line.first.status];
+  return [...counts].map(([status, n]) => `${n} ${STATUS[status]}`).join(" · ");
+}
+
+/** Admins only: every student who registered, how they pay, and each date they booked. */
+export default function StudentsPanel({ canMarkPayments, onError }: StudentsPanelProps) {
+  const [students, setStudents] = useState<RegisteredStudent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [filter, setFilter] = useState<PaymentFilter>("ALL");
+  const [search, setSearch] = useState("");
+  const [dates, setDates] = useState<DateFilter>(NO_DATE_FILTER);
+  const filteringDates = Boolean(dates.className || dates.from || dates.to);
+  const filtering = filteringDates || filter !== "ALL" || search.trim() !== "";
+  const [open, setOpen] = useState<Set<number>>(new Set());
+  // Class line whose payment is being saved
+  const [busy, setBusy] = useState<string | null>(null);
+  // Paid / Not paid change waiting for the admin to confirm it in the modal
+  const [confirming, setConfirming] = useState<{ change: PaymentChange; line: ClassLine } | null>(null);
+
+  useEffect(() => {
+    getStudents()
+      .then(setStudents)
+      .catch((e: unknown) => setError(onError(e)));
+  }, [onError]);
+
+  // Every class anyone booked, for the class filter
+  const classNames = useMemo(
+    () => [...new Set((students ?? []).flatMap((s) => s.bookings.map((b) => b.className)))].sort(),
+    [students],
+  );
+
+  const shown = useMemo(
+    () =>
+      (students ?? [])
+        .filter((s) => matches(s, filter, search))
+        .map((s) => rowOf(s, bookingsIn(s, dates)))
+        // With a class or dates chosen: only students who booked one of those dates
+        .filter((row) => !filteringDates || row.bookings.length > 0),
+    [students, filter, search, dates, filteringDates],
+  );
+
+  function clearFilters() {
+    setFilter("ALL");
+    setSearch("");
+    setDates(NO_DATE_FILTER);
+  }
+
+  function toggle(id: number) {
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  /**
+   * Paid or Not paid ticked on one class line (a class, or a whole bundle): confirm, save, and the server
+   * emails the student once. Unticking goes back to "not checked" and sends nothing.
+   */
+  function changePayment(student: RegisteredStudent, line: ClassLine, status: PaymentStatus, checked: boolean) {
+    setConfirming({
+      change: {
+        student,
+        className: line.first.className,
+        bundle: line.bundle,
+        bookings: line.toPay,
+        price: linePrice(line),
+        payment: paymentText(line.first.paymentMethod),
+        next: checked ? status : "PENDING",
+      },
+      line,
+    });
+  }
+
+  /** The admin confirmed in the modal: save, and the server emails the student. */
+  async function confirmPayment() {
+    if (!confirming) return;
+    const { change, line } = confirming;
+    const { student, next } = change;
+    setConfirming(null);
+    const first = line.first;
+    const what = line.bundle
+      ? `${student.name}'s ${first.className} 4-class bundle (${linePrice(line)})`
+      : `${student.name}'s ${first.className} class on ${shortDay(first.date)} (${linePrice(line)})`;
+
+    setBusy(line.key);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await markPayment(student.id, next, line.toPay.map((b) => b.id));
+      setStudents((current) => current?.map((s) => (s.id === student.id ? result.student : s)) ?? null);
+      const marked = next === "VERIFIED" ? "paid" : next === "NOT_VERIFIED" ? "not paid" : "not checked";
+      setNotice(
+        `${what} marked ${marked}.` +
+          (next === "PENDING"
+            ? ""
+            : result.emailed
+              ? ` An email is on its way to ${student.email}.`
+              : " No email was sent: the server has no email settings (SPRING_MAIL_HOST)."),
+      );
+    } catch (e) {
+      setError(onError(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const now = Date.now();
+  const columns = 8;
+
+  return (
+    <section className="admin-card">
+      <div className="admin-card__head">
+        <div>
+          <h2>Registered students</h2>
+          <p className="muted">
+            Everyone who registered for a class, most recent first. In person means they still pay at the studio;
+            Zelle means they paid and sent the receipt to info@miva-life.com.
+            {canMarkPayments &&
+              " Open a student's classes and tick Paid on each class once you've confirmed its payment, or Not paid if you couldn't: either one emails the student."}
+          </p>
+        </div>
+      </div>
+
+      <div className="students__filters">
+        <label className="students__search">
+          <span className="visually-hidden">Search</span>
+          <input
+            type="search"
+            placeholder="Search name, email, phone or class"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        <div className="students__payment" role="group" aria-label="Payment">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              type="button"
+              className={filter === f.value ? "btn btn--small" : "btn btn--ghost btn--small"}
+              aria-pressed={filter === f.value}
+              onClick={() => setFilter(f.value)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="students__filters">
+        <label className="students__field">
+          <span>Class</span>
+          <select value={dates.className} onChange={(e) => setDates({ ...dates, className: e.target.value })}>
+            <option value="">All classes</option>
+            {classNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="students__field">
+          <span>From</span>
+          <input
+            type="date"
+            value={dates.from}
+            max={dates.to || undefined}
+            onChange={(e) => setDates({ ...dates, from: e.target.value })}
+          />
+        </label>
+        <label className="students__field">
+          <span>To</span>
+          <input
+            type="date"
+            value={dates.to}
+            min={dates.from || undefined}
+            onChange={(e) => setDates({ ...dates, to: e.target.value })}
+          />
+        </label>
+        {filtering && (
+          <button type="button" className="btn btn--ghost btn--small students__clear" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
+      </div>
+
+      {error && <p className="notice notice--error">{error}</p>}
+      {notice && <p className="notice notice--ok">{notice}</p>}
+      {!students && !error && <p className="muted">Loading…</p>}
+      {students && shown.length === 0 && (
+        <p className="muted">{students.length === 0 ? "No one has registered yet." : "No students match."}</p>
+      )}
+
+      {shown.length > 0 && (
+        <div className="students__table-wrap">
+          <table className="students">
+            <thead>
+              <tr>
+                <th scope="col">Student</th>
+                <th scope="col">Contact</th>
+                <th scope="col">Payment</th>
+                <th scope="col" className="num">Classes</th>
+                <th scope="col" className="num">Total</th>
+                <th scope="col">Last registered</th>
+                <th scope="col">Payment check</th>
+                <th scope="col">
+                  <span className="visually-hidden">Classes</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row) => {
+                const { student: s, bookings, classes, total, toPay } = row;
+                return (
+                  <Fragment key={s.id}>
+                    <tr>
+                      <th scope="row">{s.name}</th>
+                      <td>
+                        <a href={`mailto:${s.email}`}>{s.email}</a>
+                        {s.phone && <div className="muted">{s.phone}</div>}
+                      </td>
+                      <td>
+                        {s.paymentMethods.length === 0
+                          ? "Free"
+                          : s.paymentMethods.map((m) => (
+                              <span key={m} className={`pay-tag pay-tag--${m === "ZELLE" ? "zelle" : "in-person"}`}>
+                                {paymentText(m)}
+                              </span>
+                            ))}
+                      </td>
+                      <td className="num">{classes}</td>
+                      <td className="num">{total === null ? "To be confirmed" : money(total)}</td>
+                      <td>{shortInstant(s.lastBookedAt)}</td>
+                      <td className={toPay.length === 0 ? "muted" : undefined}>{checkSummary(toPay)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--small"
+                          aria-expanded={open.has(s.id)}
+                          onClick={() => toggle(s.id)}
+                        >
+                          {open.has(s.id) ? "Hide classes" : "Show classes"}
+                        </button>
+                      </td>
+                    </tr>
+                    {open.has(s.id) && (
+                      <tr className="students__dates">
+                        <td colSpan={columns}>
+                          <table>
+                            <thead>
+                              <tr>
+                                <th scope="col">Class</th>
+                                <th scope="col">Date</th>
+                                <th scope="col">Payment</th>
+                                <th scope="col" className="num">Price</th>
+                                {canMarkPayments ? (
+                                  <>
+                                    <th scope="col" className="check">
+                                      Paid
+                                    </th>
+                                    <th scope="col" className="check">
+                                      Not paid
+                                    </th>
+                                  </>
+                                ) : (
+                                  <th scope="col">Payment check</th>
+                                )}
+                                <th scope="col">Status</th>
+                                <th scope="col">Registered</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {linesOf(bookings).map((line) => {
+                                const first = line.first;
+                                const label = line.bundle ? `${first.className} 4-class bundle` : first.className;
+                                const check = lineStatus(line);
+                                const allCancelled = line.bookings.every((b) => b.status === "CANCELLED");
+                                const allPast = line.bookings.every((b) => new Date(b.startsAt).getTime() < now);
+                                return (
+                                  <tr
+                                    key={line.key}
+                                    className={
+                                      allCancelled ? "booking--cancelled" : allPast ? "booking--past" : undefined
+                                    }
+                                  >
+                                    <td>
+                                      {first.className}
+                                      {line.bundle && <span className="bundle-tag">4-class bundle</span>}
+                                    </td>
+                                    <td>
+                                      {line.bundle ? (
+                                        <ul className="bundle-dates">
+                                          {line.bookings.map((b) => (
+                                            <li
+                                              key={b.id}
+                                              className={b.status === "CANCELLED" ? "bundle-dates--cancelled" : undefined}
+                                            >
+                                              {shortDay(b.date)} · {b.time}
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      ) : (
+                                        <>
+                                          {shortDay(first.date)} · {first.time}
+                                        </>
+                                      )}
+                                    </td>
+                                    <td>{paymentText(first.paymentMethod)}</td>
+                                    <td className="num">
+                                      {linePrice(line)}
+                                      {line.bundle && first.price !== null && (
+                                        <div className="muted bundle-each">
+                                          {line.bookings.length} × {money(first.price)}
+                                        </div>
+                                      )}
+                                    </td>
+                                    {canMarkPayments ? (
+                                      line.toPay.length > 0 ? (
+                                        <>
+                                          <td className="check">
+                                            <input
+                                              type="checkbox"
+                                              aria-label={`${label}: paid`}
+                                              checked={check === "VERIFIED"}
+                                              disabled={busy === line.key}
+                                              onChange={(e) => changePayment(s, line, "VERIFIED", e.target.checked)}
+                                            />
+                                          </td>
+                                          <td className="check">
+                                            <input
+                                              type="checkbox"
+                                              aria-label={`${label}: not paid`}
+                                              checked={check === "NOT_VERIFIED"}
+                                              disabled={busy === line.key}
+                                              onChange={(e) =>
+                                                changePayment(s, line, "NOT_VERIFIED", e.target.checked)
+                                              }
+                                            />
+                                          </td>
+                                        </>
+                                      ) : (
+                                        <td colSpan={2} className="check muted">
+                                          Nothing to pay
+                                        </td>
+                                      )
+                                    ) : (
+                                      <td>
+                                        {line.toPay.length > 0 ? (
+                                          <span
+                                            className={`check-tag check-tag--${(check ?? "PENDING").toLowerCase()}`}
+                                          >
+                                            {check ? PAYMENT_CHECK[check] : "Mixed"}
+                                          </span>
+                                        ) : (
+                                          "—"
+                                        )}
+                                      </td>
+                                    )}
+                                    <td>{lineBookingStatus(line)}</td>
+                                    <td>{shortInstant(first.bookedAt)}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {students && students.length > 0 && (
+        <p className="muted students__count">
+          Showing {shown.length} of {students.length} students
+          {filteringDates && " · Classes, Total, Payment check and the class lines count only the chosen class and dates"}
+        </p>
+      )}
+      {confirming && (
+        <PaymentConfirmModal
+          change={confirming.change}
+          onConfirm={() => void confirmPayment()}
+          onCancel={() => setConfirming(null)}
+        />
+      )}
+    </section>
+  );
+}

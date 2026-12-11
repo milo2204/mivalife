@@ -67,6 +67,11 @@ public class ClassSchedule {
     }
 
     /** True if this slot runs in the week of the given date (active and within its valid dates). */
+    /** Running on that date or starting later (not ended, not removed): shown on the class cards. */
+    public boolean isCurrentOrUpcoming(LocalDate date) {
+        return active && (validUntil == null || !validUntil.isBefore(date));
+    }
+
     public boolean isCurrent(LocalDate date) {
         return active
                 && !validFrom.isAfter(date)

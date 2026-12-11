@@ -1,5 +1,6 @@
 package com.miva.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +51,14 @@ public class DanceClassEntity {
     @Column(name = "default_capacity", nullable = false)
     private int defaultCapacity = 20;
 
+    /** Price of one class in US dollars, e.g. 18.00; null = not set yet */
+    @Column(precision = 8, scale = 2)
+    private BigDecimal price;
+
+    /** Cost of each class when the student takes 4 classes, in US dollars, e.g. 16.00 (4 classes = 4 x this); null = not set yet */
+    @Column(name = "price_4_classes", precision = 8, scale = 2)
+    private BigDecimal price4Classes;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -84,6 +93,8 @@ public class DanceClassEntity {
     public String getLevel() { return level; }
     public int getDurationMin() { return durationMin; }
     public int getDefaultCapacity() { return defaultCapacity; }
+    public BigDecimal getPrice() { return price; }
+    public BigDecimal getPrice4Classes() { return price4Classes; }
     public boolean isActive() { return active; }
     public int getSortOrder() { return sortOrder; }
     public Instant getCreatedAt() { return createdAt; }
@@ -95,6 +106,8 @@ public class DanceClassEntity {
     public void setLevel(String level) { this.level = level; }
     public void setDurationMin(int durationMin) { this.durationMin = durationMin; }
     public void setDefaultCapacity(int defaultCapacity) { this.defaultCapacity = defaultCapacity; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+    public void setPrice4Classes(BigDecimal price4Classes) { this.price4Classes = price4Classes; }
     public void setActive(boolean active) { this.active = active; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
 }

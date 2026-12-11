@@ -4,8 +4,14 @@ import type {
   Inquiry,
   InquiryResponse,
   ProblemDetail,
+  Quote,
+  QuoteRequest,
   Registration,
   RegistrationResponse,
+  RescheduleLookup,
+  RescheduleRequest,
+  RescheduleResult,
+  StudentClasses,
 } from "./types";
 
 // All calls are relative ("/api/..."), so the same code works in development
@@ -63,9 +69,58 @@ export function getClassDates(classId: string, month?: string): Promise<ClassMon
   return request<ClassMonth>(`/api/classes/${encodeURIComponent(classId)}/dates${query}`);
 }
 
-export function registerForClass(classId: string, registration: Registration): Promise<RegistrationResponse> {
-  return request<RegistrationResponse>(`/api/classes/${encodeURIComponent(classId)}/registrations`, {
+/** Bookable dates of every class in a month ("2026-12"); no month = the first open month. */
+export function getCalendar(month?: string): Promise<ClassMonth> {
+  const query = month ? `?month=${encodeURIComponent(month)}` : "";
+  return request<ClassMonth>(`/api/calendar${query}`);
+}
+
+/** Books dates of any classes at once (all or none). */
+export function registerMixed(registration: Registration, receipt?: File | null): Promise<RegistrationResponse> {
+  return request<RegistrationResponse>("/api/registrations", registrationBody(registration, receipt));
+}
+
+/**
+ * JSON, or with a Zelle receipt image: multipart with a "registration" JSON part and the "receipt"
+ * file (the server emails it to the studio and never saves it).
+ */
+function registrationBody(registration: Registration, receipt?: File | null): RequestInit {
+  if (!receipt) {
+    return { method: "POST", body: JSON.stringify(registration) };
+  }
+  const form = new FormData();
+  form.append("registration", new Blob([JSON.stringify(registration)], { type: "application/json" }));
+  form.append("receipt", receipt);
+  // No Content-Type header: the browser sets multipart/form-data with its boundary
+  return { method: "POST", body: form, headers: {} };
+}
+
+/** What the picks would cost (free first class, 4-class rate); books nothing. */
+export function getQuote(quote: QuoteRequest): Promise<Quote> {
+  return request<Quote>("/api/registrations/quote", {
     method: "POST",
-    body: JSON.stringify(registration),
+    body: JSON.stringify(quote),
   });
+}
+
+export function registerForClass(
+  classId: string,
+  registration: Registration,
+  receipt?: File | null,
+): Promise<RegistrationResponse> {
+  return request<RegistrationResponse>(
+    `/api/classes/${encodeURIComponent(classId)}/registrations`,
+    registrationBody(registration, receipt),
+  );
+}
+
+/** "Reschedule Classes": the student with this email or name, and their upcoming classes (404 if none). */
+export function findMyClasses(query: string): Promise<StudentClasses> {
+  const lookup: RescheduleLookup = { query };
+  return request<StudentClasses>("/api/reschedule/lookup", { method: "POST", body: JSON.stringify(lookup) });
+}
+
+/** Moves one booked class to another date and time of the same class. */
+export function rescheduleClass(change: RescheduleRequest): Promise<RescheduleResult> {
+  return request<RescheduleResult>("/api/reschedule", { method: "POST", body: JSON.stringify(change) });
 }

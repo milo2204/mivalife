@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Reply to GET /api/classes/{id}/dates?month=2026-12. Mirrored by ClassMonth in frontend/src/types.ts.
  *
- * @param classId    class slug, e.g. "bachata"
+ * @param classId    class slug, e.g. "bachata"; null in the every-class calendar (GET /api/calendar)
  * @param month      "2026-12"
  * @param firstMonth the current month (the calendar can't go back further)
  * @param lastMonth  the latest month an admin opened for registration, or the current month if none

@@ -1,6 +1,8 @@
 package com.miva.domain;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -44,7 +46,44 @@ public class Booking {
     @Column(name = "checked_in_at")
     private Instant checkedInAt;
 
+    /** What this date costs the student in US dollars, set when booked; null = unknown (no price set) */
+    @Column(precision = 8, scale = 2)
+    private BigDecimal price;
+
+    /** How the student will pay; null = nothing to pay, or booked before payment methods existed */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_method", length = 20)
+    private PaymentMethod paymentMethod;
+
+    /** Whether the studio verified the payment (admin "Registered students": Paid / Not paid) */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
+
+    @Column(name = "payment_checked_at")
+    private Instant paymentCheckedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "payment_checked_by")
+    private AppUser paymentCheckedBy;
+
+    /** Shared by the 4 bookings of one 4-class bundle; null = not bought in a bundle */
+    @Column(name = "bundle_id")
+    private UUID bundleId;
+
     protected Booking() {
+    }
+
+    /** Records the studio's check of the payment: who and when. */
+    public void markPayment(PaymentStatus status, AppUser by) {
+        this.paymentStatus = status;
+        this.paymentCheckedAt = Instant.now();
+        this.paymentCheckedBy = by;
+    }
+
+    /** Whether there is something to pay: a price above zero, or a price still to be confirmed. */
+    public boolean hasSomethingToPay() {
+        return price == null || price.signum() > 0;
     }
 
     public Booking(ClassSession session, Student student) {
@@ -52,10 +91,21 @@ public class Booking {
         this.student = student;
     }
 
+    /** bookedAt: when the student registered (the 30 days to reschedule count from it). */
+    public Booking(ClassSession session, Student student, Instant bookedAt) {
+        this(session, student);
+        this.bookedAt = bookedAt;
+    }
+
     /** Cancels the booking now. */
     public void cancel() {
         this.status = BookingStatus.CANCELLED;
         this.cancelledAt = Instant.now();
+    }
+
+    /** Moves the booking to another date (rescheduling); price, payment and bundle stay the same. */
+    public void moveTo(ClassSession session) {
+        this.session = session;
     }
 
     /** Gives a cancelled booking its spot back. */
@@ -77,6 +127,14 @@ public class Booking {
     public Instant getBookedAt() { return bookedAt; }
     public Instant getCancelledAt() { return cancelledAt; }
     public Instant getCheckedInAt() { return checkedInAt; }
+    public BigDecimal getPrice() { return price; }
+    public PaymentMethod getPaymentMethod() { return paymentMethod; }
+    public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public Instant getPaymentCheckedAt() { return paymentCheckedAt; }
+    public UUID getBundleId() { return bundleId; }
 
     public void setStatus(BookingStatus status) { this.status = status; }
+    public void setBundleId(UUID bundleId) { this.bundleId = bundleId; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+    public void setPaymentMethod(PaymentMethod paymentMethod) { this.paymentMethod = paymentMethod; }
 }

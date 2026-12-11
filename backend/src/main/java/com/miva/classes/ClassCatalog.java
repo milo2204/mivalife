@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -16,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.miva.domain.ClassSchedule;
 import com.miva.domain.DanceClassEntity;
 import com.miva.domain.DanceClassRepository;
+import com.miva.registrations.ClassDate;
+import com.miva.registrations.Registrations;
 
 /**
  * The studio's class list, read from the database (tables dance_class, class_category, class_schedule)
@@ -32,11 +35,13 @@ public class ClassCatalog {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 
     private final DanceClassRepository classes;
+    private final Registrations registrations;
     private final Clock clock;
 
     /** clock: the system clock unless a Clock bean exists (tests pin "today" with one). */
-    public ClassCatalog(DanceClassRepository classes, ObjectProvider<Clock> clock) {
+    public ClassCatalog(DanceClassRepository classes, Registrations registrations, ObjectProvider<Clock> clock) {
         this.classes = classes;
+        this.registrations = registrations;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
@@ -56,10 +61,14 @@ public class ClassCatalog {
         return LocalDate.now(clock.withZone(STUDIO_ZONE));
     }
 
-    private static DanceClass toApi(DanceClassEntity c, LocalDate today) {
-        List<String> slots = c.getSchedules().stream()
-                .filter(s -> s.isCurrent(today))
-                .map(ClassCatalog::formatSlot)
+    private DanceClass toApi(DanceClassEntity c, LocalDate today) {
+        // Weekly times running now or starting later (e.g. from next month), so the cards show them early
+        List<ClassSchedule> current = c.getSchedules().stream()
+                .filter(s -> s.isCurrentOrUpcoming(today))
+                .toList();
+        Map<Long, ClassDate> next = registrations.nextDatePerSlot(c);
+        List<ClassSlot> slots = current.stream()
+                .map(s -> slotOf(s, next.get(s.getId())))
                 .toList();
         return new DanceClass(
                 c.getSlug(),
@@ -68,7 +77,15 @@ public class ClassCatalog {
                 c.getDescription(),
                 c.getLevel(),
                 c.getDurationMin(),
+                current.stream().map(ClassCatalog::formatSlot).toList(),
                 slots);
+    }
+
+    /** A weekly time with its next date's spots; without a next date, only its capacity. */
+    private static ClassSlot slotOf(ClassSchedule s, ClassDate next) {
+        return next == null
+                ? new ClassSlot(formatSlot(s), null, null, s.effectiveCapacity())
+                : new ClassSlot(formatSlot(s), next.date(), next.spotsLeft(), next.capacity());
     }
 
     /** e.g. "Tue 7:30 PM" */
