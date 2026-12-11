@@ -44,7 +44,8 @@ class InquiryNotifierTest {
         assertThat(mail.getReplyTo()).isEqualTo("ana@example.com");
         // A line break typed into the name can't add a header line
         assertThat(mail.getSubject()).isEqualTo("New MIVA inquiry from Ana Bcc: spam@example.com (Bachata)");
-        assertThat(mail.getText()).contains("Is bachata OK for beginners?", "Phone:       -", "Interested:  Bachata");
+        assertThat(mail.getText()).contains("Is bachata OK for beginners?", "Phone:       -", "Interested:  Bachata")
+                .endsWith(com.miva.mail.CancellationPolicy.TEXT);
     }
 
     @Test

@@ -52,6 +52,9 @@ The API's data shapes are defined twice, once per language:
 | Java record (backend) | TypeScript type (`frontend/src/types.ts`) |
 |---|---|
 | `classes/DanceClass.java` | `DanceClass` |
+| `classes/ClassSlot.java` | `ClassSlot` |
+| `registrations/ScheduledClass.java`, `StudentClasses.java` | `ScheduledClass`, `StudentClasses` |
+| `registrations/RescheduleLookup.java`, `RescheduleRequest.java`, `RescheduleResult.java` | `RescheduleLookup`, `RescheduleRequest`, `RescheduleResult` |
 | `inquiries/Inquiry.java` | `Inquiry` |
 | `inquiries/InquiryResponse.java` | `InquiryResponse` |
 
@@ -151,9 +154,31 @@ The script stops before uploading anything if the TypeScript check or the Java t
 Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) to:
 
 - add classes, edit them, or hide them from the website;
+- delete a class for good (**Delete**, `classes.manage`). A confirmation shows how many students
+  registered and how many paid. Deleting removes the class, its weekly times, its dates and **every
+  booking for it, paid ones included**; it can't be undone. Students themselves stay. To take a class off
+  the website but keep its history, use **Hide**;
+- manage class categories on **Categories** (`/admin.html#categories`, `classes.manage`): the groups the
+  website filters classes by. Add one (name, optional web id, order), rename or reorder it, or delete it.
+  A category that still has classes can't be deleted: the page lists them, so move them to another
+  category (Edit on the class) or delete them first. The web id can't change once created;
 - add and remove each class's weekly times (day, time, instructor, spots, start/end dates);
 - open months for student registration. Students can only book dates in an open month, from today
-  on. Closing a month stops new registrations; bookings already made stay.
+  on. Closing a month stops new registrations; bookings already made stay;
+- **admins only:** see every registered student on **Registered students** (`/admin.html#students`):
+  contact details, how they pay (in person, still to pay at the studio, or Zelle, paid), how many
+  classes, the total, and each date they booked. Filter by payment and search by name, email, phone or
+  class. Needs the `registrations.view` permission, which only the ADMIN role has.
+  Under **Show classes**, each booked class has its own **Paid** and **Not paid** checkboxes
+  (`payments.verify`, ADMIN only). After a confirmation, Paid emails the student that the studio verified
+  the payment for that class; Not paid emails them that it couldn't be verified and they need to pay (at
+  the studio or through Zelle). Unticking goes back to "not checked" without an email. The student's row
+  sums it up in **Payment check** (e.g. "2 paid · 1 not checked"). Saved per booking in
+  `booking.payment_status`. Classes bought as a 4-class bundle are one line ("4-class bundle", its 4
+  dates and the bundle's total) with one Paid / Not paid for all of them, and one email. The server
+  enforces it: marking any class of a bundle marks all its classes (not cancelled ones) and sends one email. Bookings
+  share `booking.bundle_id` when they're in the same bundle; bookings made before this existed show one
+  line per date.
 
 The page only talks to the admin API under `/api/admin/**` (`com.miva.admin.AdminController`).
 Every call needs a signed-in user whose role grants the right permission. Roles inherit: ADMIN gets
@@ -172,13 +197,74 @@ SERVER_SERVLET_SESSION_COOKIE_SECURE=true
 
 On startup the app creates that ADMIN user if no user has that email (`journalctl -u miva | grep ADMIN`).
 It never changes an existing account, so changing the password here later does nothing. You can
-remove the password line after the first start. Locally, start the API with the same variables:
-`MIVA_ADMIN_EMAIL=you@example.com MIVA_ADMIN_PASSWORD=a-long-password ./mvnw spring-boot:run`.
+remove the password line after the first start.
+
+Locally, put the same two lines in `backend/local.env` (ignored by git), which the app reads by itself:
+
+```bash
+cd backend
+cp local.env.example local.env   # then edit the email and password
+./mvnw spring-boot:run           # log: "Created ADMIN account <you@example.com>"
+```
 
 How sign-in works: `POST /api/auth/login` starts a session kept in an HTTP-only, same-site cookie
 (8 idle hours). Changes also need a CSRF token, which the server sets in the `XSRF-TOKEN` cookie and
 the page sends back in the `X-XSRF-TOKEN` header. Admin actions are logged
 (`journalctl -u miva | grep -E "ADMIN|SIGN-IN"`).
+
+## Payment: in person or Zelle
+
+After picking classes, students choose **In person** or **Pay through Zelle** on `/payment.html`;
+the choice is saved on each booking (`booking.payment_method`). With Zelle they scan the studio's QR
+code (`frontend/public/MIVA_ZELLE_QR.png`; replace the file to change it), pay, and must upload an
+image of the receipt before completing.
+
+**The receipt is never saved.** It is sent with the registration and only emailed to the studio:
+
+- **To the studio** (`info@miva-life.com`), when a student pays through Zelle: who paid, the classes and
+  cost, and the receipt image attached. Reply goes to the student.
+- **To the studio** (`info@miva-life.com`), when a student chooses to pay in person: who registered,
+  everything they picked (classes, dates, bundles, prices) and the amount to collect at the studio.
+- **To the student**, for every registration: a confirmation with the same information as the summary
+  page (classes, cost with bundles, total, and how they pay).
+
+Every email the app sends ends with the **Cancellation & Rescheduling Policy**; its wording lives in one
+place, `backend/src/main/java/com/miva/mail/CancellationPolicy.java`.
+
+Both use the SMTP settings of the contact-form email below (`SPRING_MAIL_HOST` ...); without them no
+email is sent, and the logs say so. To send the studio email elsewhere, set
+`MIVA_PAYMENT_NOTIFY_TO=other@example.com` (comma-separate for several).
+
+Locally, put the email settings in `backend/local.env` using Spring's names, `spring.mail.host=...`
+(see `backend/local.env.example`): inside that file `SPRING_MAIL_HOST` style names are ignored, they
+only work as real environment variables like on the server. Tests never send email, whatever
+`local.env` says.
+
+**Nginx:** receipts can be up to 5 MB, but Nginx refuses requests over 1 MB by default. In the site's
+`location /api/` block add:
+
+```nginx
+client_max_body_size 6m;
+```
+
+and run `sudo nginx -t && sudo systemctl reload nginx`. Without it, Zelle registrations with a large
+photo fail with "Request failed (413)".
+
+## Reschedule Classes
+
+Next to **Register Classes**, students press **Reschedule Classes**, enter the email they registered
+with or their first and last name, and see their upcoming classes, each with an **Edit** button. Edit opens
+that class's calendar; picking a date and time moves the booking there (same price, payment and bundle), and
+the student and the studio get an email.
+
+- A class can only be moved to a date up to **30 days after the student registered for it**.
+- A class can't be changed **less than 1 hour before it starts** (Edit shows the error instead of the calendar).
+- Several students with the same name: they're asked for their email instead.
+- API: `POST /api/reschedule/lookup` and `POST /api/reschedule` (`com.miva.registrations.RescheduleController`);
+  every move is logged (`journalctl -u miva | grep RESCHEDULED`).
+
+There is no password or code: anyone who knows a student's email or full name can see their upcoming
+class dates (nothing else) and move them. See "Next ideas" for an emailed code.
 
 ## Email when someone sends the contact form
 
@@ -226,6 +312,9 @@ sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, me
       `/etc/miva/miva.env` (see "Email when someone sends the contact form").
 
 ## Next ideas
+
+- Reschedule Classes: email the student a one-time code before showing or moving their classes, and
+  limit repeated lookups.
 
 - Email the studio (and the student) when someone registers for a class.
 - Admin page: manage users and roles, instructors, students and bookings; class rosters for instructors.

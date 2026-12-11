@@ -53,11 +53,17 @@ public class TestDatabase implements ContextCustomizerFactory {
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration config) {
-            // addFirst: wins over application.properties and environment variables
+            // addFirst: wins over application.properties, backend/local.env and environment variables
             context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("testDatabase", Map.of(
                     "spring.datasource.url", jdbcUrl(),
                     "spring.datasource.username", "postgres",
-                    "spring.datasource.password", "postgres")));
+                    "spring.datasource.password", "postgres",
+                    // never create an admin from a developer's local.env; tests make their own users
+                    "miva.admin.email", "",
+                    "miva.admin.password", "",
+                    // never send real email from a developer's local.env: "false" turns off Spring's mail
+                    // sender (an empty host would still create one)
+                    "spring.mail.host", "false")));
         }
 
         // Same customizer for every test class, so Spring can reuse one context

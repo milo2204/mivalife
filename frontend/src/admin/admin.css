@@ -1,0 +1,588 @@
+/* ================================================================
+   Admin page (/admin.html). Builds on the site styles in ../index.css
+   (palette, buttons, .form, .notice).
+   ================================================================ */
+
+body {
+  font-size: 16px;
+}
+
+.admin-status {
+  padding: 48px 20px;
+  text-align: center;
+}
+
+/* ---------- Sign-in ---------- */
+.admin-signin {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px;
+}
+.admin-signin__form {
+  width: min(420px, 100%);
+  grid-template-columns: 1fr;
+}
+.admin-signin__form h1 {
+  font-size: 1.9rem;
+  margin: 0;
+}
+
+/* ---------- Header ---------- */
+.admin-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--olive-dark);
+  color: var(--beige);
+}
+.admin-header__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: min(1120px, 100% - 40px);
+  margin-inline: auto;
+  padding: 12px 0;
+}
+.admin-header__brand {
+  margin: 0;
+  font: 700 1.25rem var(--serif);
+}
+.admin-header__brand span {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--olive);
+  color: var(--black);
+  font: 600 0.75rem var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.admin-header__user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+.admin-header .btn--ghost {
+  border-color: var(--beige);
+  color: var(--beige);
+}
+
+/* ---------- Layout ---------- */
+.admin-main {
+  display: grid;
+  gap: 28px;
+  width: min(1120px, 100% - 40px);
+  margin: 28px auto 64px;
+}
+.admin-card {
+  position: relative;
+  padding: 24px;
+  border-radius: var(--radius);
+  background: var(--white);
+  box-shadow: 0 6px 24px rgba(37, 42, 22, 0.08);
+  overflow: hidden;
+}
+.admin-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--olive-line);
+}
+.admin-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.admin-card__head h2 {
+  font-size: 1.7rem;
+  margin-bottom: 4px;
+}
+.admin-card__head p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+/* ---------- Registration months ---------- */
+.months {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--gray);
+  border-radius: 10px;
+}
+.month div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.month__status {
+  font-size: 0.8rem;
+  color: var(--gray);
+  overflow-wrap: anywhere;
+}
+.month--open {
+  border: 1px solid var(--olive);
+  background: rgba(120, 131, 30, 0.1);
+}
+.month--open .month__status {
+  color: var(--olive-dark);
+  font-weight: 600;
+}
+.months__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.months__other label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.months__other input {
+  padding: 0.45em 0.7em;
+  border: 1px solid var(--gray);
+  border-radius: 10px;
+  font: 400 0.95rem var(--sans);
+}
+
+/* ---------- Classes ---------- */
+.admin-class {
+  padding: 18px 0;
+  border-top: 1px solid rgba(128, 128, 128, 0.25);
+}
+.admin-class--new {
+  padding: 18px;
+  border: 1px solid var(--olive);
+  border-radius: 10px;
+  background: rgba(120, 131, 30, 0.06);
+}
+.admin-class--hidden h3,
+.admin-class--hidden .admin-class__description,
+.admin-class--hidden .slot-table {
+  opacity: 0.55;
+}
+.admin-class__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+.admin-class h3 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.admin-class h4 {
+  margin: 14px 0 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--olive-dark);
+}
+.admin-class__meta {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+.admin-class__meta code {
+  font-size: 0.85em;
+}
+.admin-class__actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.admin-class__description {
+  margin: 8px 0 0;
+  max-width: 75ch;
+}
+.badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--gray);
+  color: var(--white);
+  font: 600 0.7rem var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.slot-table {
+  width: 100%;
+  margin-bottom: 10px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.slot-table th,
+.slot-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+  text-align: left;
+}
+.slot-table th {
+  font-weight: 600;
+  color: var(--olive-dark);
+}
+.slot-table__remove {
+  border: 0;
+  background: none;
+  color: var(--error-on-light);
+  font: 500 0.85rem var(--sans);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.slot-table__removed {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+}
+
+/* ---------- Forms ---------- */
+.admin-form {
+  margin: 14px 0;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--beige);
+}
+.admin-form--slot {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}
+.admin-form input:disabled {
+  background: transparent;
+  color: var(--gray);
+}
+.admin-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+/* Price input with a "$" in front */
+.admin-money {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-money input {
+  flex: 1;
+  min-width: 0;
+}
+.admin-class__no-price {
+  color: var(--error-on-light);
+  font-weight: 600;
+}
+
+.admin-check {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+}
+
+@media (max-width: 700px) {
+  .form.admin-form {
+    grid-template-columns: 1fr;
+  }
+  .slot-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* ---------- Pages: "Classes & months" and "Registered students" (admins only) ---------- */
+.admin-nav {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+  background: var(--white);
+}
+.admin-nav__inner {
+  display: flex;
+  gap: 4px;
+  width: min(1120px, 100% - 40px);
+  margin-inline: auto;
+}
+.admin-nav a {
+  padding: 12px 14px 10px;
+  border-bottom: 3px solid transparent;
+  color: var(--black);
+  font-weight: 500;
+  text-decoration: none;
+}
+.admin-nav a:hover {
+  color: var(--olive-dark);
+}
+.admin-nav a[aria-current="page"] {
+  border-bottom-color: var(--olive);
+  color: var(--olive-dark);
+  font-weight: 700;
+}
+
+/* ---------- Registered students ---------- */
+.students__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.students__search {
+  flex: 1 1 260px;
+}
+.students__search input {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 8px;
+  font: inherit;
+}
+/* Class and date filters: small labelled fields on one line */
+.students__field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.students__field select,
+.students__field input {
+  padding: 7px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 8px;
+  background: var(--white);
+  font: inherit;
+  font-weight: 400;
+}
+.students__clear {
+  align-self: flex-end;
+}
+.students__payment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.students__table-wrap {
+  overflow-x: auto;
+}
+.students {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.students th,
+.students td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+  text-align: left;
+  vertical-align: top;
+}
+.students thead th {
+  color: var(--olive-dark);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.students tbody th {
+  font-weight: 600;
+}
+.students .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.students__count {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+}
+
+.pay-tag {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pay-tag--zelle {
+  background: rgba(120, 131, 30, 0.15);
+  color: var(--olive-dark);
+}
+.pay-tag--in-person {
+  background: rgba(179, 38, 30, 0.1);
+  color: var(--error-on-light);
+}
+
+/* Paid / Not paid checkboxes */
+.students .check {
+  text-align: center;
+  white-space: nowrap;
+}
+.students .check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--olive-dark);
+  cursor: pointer;
+}
+/* Each date's payment check, under "Show dates" */
+.check-tag {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.check-tag--verified {
+  color: var(--olive-dark);
+}
+.check-tag--not_verified {
+  color: var(--error-on-light);
+}
+.check-tag--pending {
+  opacity: 0.7;
+}
+
+/* A student's dates, opened under their row */
+.students__dates > td {
+  padding: 0 8px 14px 24px;
+  background: rgba(120, 131, 30, 0.05);
+}
+.students__dates table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.students__dates th,
+.students__dates td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+}
+/* A 4-class bundle: one line, its dates listed in the Date cell */
+.bundle-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(120, 131, 30, 0.15);
+  color: var(--olive-dark);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bundle-dates {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bundle-dates--cancelled {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.bundle-each {
+  font-size: 0.75rem;
+}
+.booking--past td {
+  opacity: 0.6;
+}
+.booking--cancelled td {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+/* Paid / Not paid confirmation modal */
+.payment-confirm__details {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--white);
+}
+.payment-confirm__details > div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 10px;
+}
+.payment-confirm__details dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--olive-dark);
+}
+.payment-confirm__details dd {
+  margin: 0;
+}
+.payment-confirm__details .bundle-dates {
+  margin-top: 4px;
+  font-size: 0.9rem;
+}
+.payment-confirm__email {
+  margin: 14px 0 0 !important;
+  padding: 10px 12px;
+  border-left: 4px solid var(--olive);
+  border-radius: 6px;
+  background: rgba(120, 131, 30, 0.1);
+}
+.payment-confirm__email--not_verified {
+  border-left-color: var(--error-on-light);
+  background: rgba(179, 38, 30, 0.08);
+}
+.payment-confirm__email--pending {
+  border-left-color: var(--gray);
+  background: rgba(128, 128, 128, 0.1);
+}
+
+/* Categories page */
+.category-table td {
+  vertical-align: middle;
+}
+.category-table__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Delete class: red buttons for a permanent change */
+.btn--danger {
+  background: var(--error-on-light);
+  border-color: var(--error-on-light);
+  color: #fff;
+}
+.btn--danger:hover {
+  background: #8c1d17;
+  border-color: #8c1d17;
+  color: #fff;
+}
+.btn--ghost.btn--ghost-danger {
+  border-color: var(--error-on-light);
+  color: var(--error-on-light);
+}
+.btn--ghost.btn--ghost-danger:hover {
+  background: rgba(179, 38, 30, 0.08);
+  color: #8c1d17;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

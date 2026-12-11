@@ -15,6 +15,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import com.miva.domain.InquiryEntity;
+import com.miva.mail.CancellationPolicy;
 
 /**
  * Emails the studio when someone sends the contact form.
@@ -93,7 +94,7 @@ public class InquiryNotifier {
                 WHEN.format(inquiry.getCreatedAt().atZone(zone)),
                 inquiry.getMessage(),
                 inquiry.getName(),
-                inquiry.getId()));
+                inquiry.getId()) + CancellationPolicy.TEXT);
         return mail;
     }
 

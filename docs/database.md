@@ -122,6 +122,8 @@ A class style the studio teaches. The website shows every class with `active = t
 | `level` | VARCHAR(60) | yes | | Free text, e.g. `All levels`, `Beginner` |
 | `duration_min` | INTEGER | yes | | Length in minutes; must be greater than 0 |
 | `default_capacity` | INTEGER | yes | `20` | Students per session unless a slot says otherwise; greater than 0 |
+| `price` | NUMERIC(8,2) | no | | Cost of one class in US dollars, e.g. `18.00`; 0 or more. Set on the admin page (required when adding a class); NULL = not set yet (classes from before migration V4) |
+| `price_4_classes` | NUMERIC(8,2) | no | | Cost of **each** class when the student takes 4 classes, in US dollars, e.g. `16.00` (4 classes = 4 × 16.00 = 64.00); 0 or more. Set on the admin page ("Cost per 4 classes", required when adding a class); NULL = not set yet (classes from before migration V5) |
 | `active` | BOOLEAN | yes | `true` | `false` hides the class from the website |
 | `sort_order` | INTEGER | yes | `0` | Order on the website (lowest first) |
 | `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
@@ -445,11 +447,32 @@ A student's spot in a class session. Also holds the waitlist.
 | `booked_at` | TIMESTAMP WITH TIME ZONE | yes | now | |
 | `cancelled_at` | TIMESTAMP WITH TIME ZONE | no | | Filled in when cancelled |
 | `checked_in_at` | TIMESTAMP WITH TIME ZONE | no | | Filled in when the student arrives |
+| `price` | NUMERIC(8,2) | no | | What this date costs the student in US dollars, worked out when booked (see **Prices** below); kept so later price changes don't change past bookings. NULL = booked before migration V6, or the class had no price set |
+| `payment_method` | VARCHAR(20) | no | | How the student will pay, chosen on the payment page: `IN_PERSON` or `ZELLE`. NULL = nothing to pay (only free first classes), or booked before migration V7 |
+| `bundle_id` | UUID | yes | | Shared by the 4 bookings of one 4-class bundle (same class, same registration), so the admin page shows them on one line. NULL = not in a bundle, or booked before migration V10 |
 
 A student can book the same session only once.
 
+**Prices.** Each booked date is priced class by class, within one registration, in **bundles of 4**:
+each full group of 4 dates of the same class (in date order) is a bundle, and its dates cost
+`dance_class.price_4_classes` each; dates left over (fewer than 4) cost `dance_class.price`. So 5 dates
+= a bundle of 4 + 1 at the regular price, and 8 dates = 2 bundles. The student's first class of a class
+is free (`0`, see below) and, on that first registration, does **not** count towards a bundle: a new
+student's 4 dates = free + 3 at the regular price; 5 dates = free + a bundle of 4. A class without a 4-class rate has no
+bundles; a missing `price` leaves the booking's price NULL. The confirmation dialog shows these prices
+before booking (`POST /api/registrations/quote`, which books nothing). "Yes, register" then opens
+`/payment.html`: the same two columns (classes on the left, cost on the right, each bundle with its
+subtotal, the total at the bottom) and a choice of **In person** or **Pay through Zelle**. Completing it
+books the dates with that `payment_method` (required unless there is nothing to pay) and opens
+`/registration.html`, the summary. With Zelle the student scans the studio's QR code and must upload
+an image of the receipt; it is **not stored in the database**, only emailed to the studio
+(info@miva-life.com) with the registration. Every student also gets a confirmation email (see the
+README, "Payment: in person or Zelle").
+
 The website's **Register** button (on each class card) fills this table: the student picks one or more dates
-in the calendar and gives their name and email. The app finds or creates the `student` (matched by
+in the calendar and gives their name and email. **Register Mixed Classes** (next to the "Classes" heading)
+does the same with one calendar of every class, so one registration can book dates of several classes
+(`GET /api/calendar`, `POST /api/registrations`); the free-first-class check below is done per class. The app finds or creates the `student` (matched by
 email), creates the `class_session` for each date the first time someone books it, and adds a
 `BOOKED` row per date. It books all the picked dates or none of them. It refuses the booking when the session is full (`BOOKED` + `ATTENDED` rows reach
 `capacity`) or the session is `CANCELLED`, and only offers dates in months an admin has opened

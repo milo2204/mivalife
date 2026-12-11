@@ -12,6 +12,10 @@ import java.time.LocalDate;
  * @param time       start time for display, e.g. "7:30 PM"
  * @param startsAt   exact start
  * @param spotsLeft  0 = full
+ * @param capacity   total spots of that date
+ * @param classId    class slug, e.g. "bachata" (tells classes apart in the mixed-classes calendar)
+ * @param className  e.g. "Bachata"
  */
-public record ClassDate(long scheduleId, LocalDate date, String time, Instant startsAt, int spotsLeft) {
+public record ClassDate(long scheduleId, LocalDate date, String time, Instant startsAt, int spotsLeft,
+                        int capacity, String classId, String className) {
 }

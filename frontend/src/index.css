@@ -237,7 +237,7 @@ a {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, var(--beige) 0%, rgba(246, 241, 232, 0.75) 14%, rgba(246, 241, 232, 0) 42%),
+    linear-gradient(90deg, var(--beige) 0%, rgba(246, 241, 232, 0.75) 15%, rgba(246, 241, 232, 0) 45%),
     linear-gradient(0deg, rgba(37, 42, 22, 0.55) 0%, rgba(37, 42, 22, 0) 38%);
 }
 
@@ -252,6 +252,20 @@ a {
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 28px;
+}
+/* A section heading with a button beside it, e.g. "Classes  [Register Mixed Classes]" */
+.section__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+.section__title h2 {
+  margin: 0;
+}
+#classes .section__title .btn:hover {
+  background: var(--beige);
+  border-color: var(--beige);
 }
 
 /* ---------- Classes: dark olive ---------- */
@@ -332,7 +346,8 @@ a {
 }
 .card__meta {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 8px 28px;
   margin: auto 0 16px;
   padding-top: 14px;
   border-top: 1px solid rgba(128, 128, 128, 0.3);
@@ -345,6 +360,10 @@ a {
 .card__meta dd {
   margin: 0;
   font-weight: 600;
+}
+/* Spots available of the next class: red when it's full */
+.card__spots--full dd {
+  color: var(--error-on-light);
 }
 .slots {
   display: flex;
@@ -360,6 +379,20 @@ a {
   background: var(--olive-dark);
   color: var(--beige);
   font-size: 0.85rem;
+}
+/* Each weekly time with the spots of its next date under it */
+.slots .slot {
+  display: grid;
+  gap: 1px;
+}
+.slot__spots {
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+.slot--full .slot__spots {
+  color: var(--error-on-dark);
+  opacity: 1;
+  font-weight: 600;
 }
 
 .card__register {
@@ -444,14 +477,6 @@ a {
   padding-top: 20px;
   border-top: 1px solid rgba(128, 128, 128, 0.3);
 }
-.modal__done {
-  padding: 12px 0 4px;
-  text-align: center;
-}
-.modal__done p {
-  margin: 0 0 14px;
-}
-
 /* "Free class already used" alert, shown over the Register modal */
 .modal--alert {
   width: min(420px, 100% - 32px);
@@ -641,6 +666,30 @@ a {
   margin: 0 0 1em;
   padding-left: 1.2em;
 }
+/* Dates with their price on the right, then a total line */
+.price-list {
+  padding-left: 0;
+  list-style: none;
+}
+.price-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+}
+.price-list__price {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.price-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -0.4em 0 1em;
+  font-size: 1.1rem;
+}
 
 /* ---------- "Try your first class": beige ---------- */
 .section--tinted {
@@ -745,6 +794,25 @@ a {
   align-items: center;
   gap: 12px;
 }
+.footer .logo {
+  color: var(--beige);
+  text-decoration: none;
+}
+.footer__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.footer__nav a {
+  color: var(--beige);
+  font-weight: 500;
+  text-decoration: none;
+}
+.footer__nav a:hover {
+  color: var(--white);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 /* ---------- Small screens ---------- */
 @media (max-width: 860px) {
@@ -788,4 +856,86 @@ a {
   .card {
     transition: none;
   }
+}
+
+/* ---------- Reschedule Classes (button next to Register Classes, and its modal) ---------- */
+.section__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Outlined button on the dark olive Classes section */
+#classes .section__title .btn--outline-light {
+  background: transparent;
+  border-color: var(--beige);
+  color: var(--beige);
+}
+#classes .section__title .btn--outline-light:hover {
+  background: var(--beige);
+  border-color: var(--beige);
+  color: var(--olive-dark);
+}
+.reschedule__search {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.reschedule__search label {
+  font-weight: 500;
+}
+.reschedule__search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.reschedule__search-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 0.6em 0.9em;
+  border: 1px solid var(--gray);
+  border-radius: 10px;
+  background: var(--white);
+  font: 400 1rem var(--sans);
+}
+.reschedule__list {
+  margin-top: 8px;
+}
+.booked {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.booked__item {
+  padding: 10px 12px;
+  border: 1px solid rgba(37, 42, 22, 0.2);
+  border-radius: 10px;
+  background: var(--white);
+}
+.booked__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.booked__when {
+  display: block;
+  font-size: 0.9rem;
+  color: #555555;
+}
+.booked__error {
+  margin: 8px 0 0;
+}
+.reschedule__rules {
+  margin: 12px 0 0;
+  font-size: 0.85rem;
+}
+.reschedule__current {
+  margin: 0 0 12px;
+}
+/* The class's current date, in the Reschedule calendar */
+.calendar__day--current {
+  outline: 2px dashed var(--olive);
+  outline-offset: -3px;
 }

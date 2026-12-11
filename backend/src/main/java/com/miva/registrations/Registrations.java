@@ -2,17 +2,21 @@ package com.miva.registrations;
 
 import static com.miva.classes.ClassCatalog.STUDIO_ZONE;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -28,10 +32,12 @@ import com.miva.domain.Booking;
 import com.miva.domain.BookingRepository;
 import com.miva.domain.BookingStatus;
 import com.miva.domain.ClassSchedule;
+import com.miva.domain.ClassScheduleRepository;
 import com.miva.domain.ClassSession;
 import com.miva.domain.ClassSessionRepository;
 import com.miva.domain.DanceClassEntity;
 import com.miva.domain.DanceClassRepository;
+import com.miva.domain.PaymentMethod;
 import com.miva.domain.SessionStatus;
 import com.miva.domain.RegistrationMonth;
 import com.miva.domain.RegistrationMonthRepository;
@@ -54,6 +60,9 @@ public class Registrations {
     /** "code" of the 409 problem detail sent when the student's free first class of a class is used. */
     public static final String FREE_CLASS_USED = "FREE_CLASS_USED";
 
+    /** Size of a bundle: each full group of this many dates of one class costs price_4_classes per date. */
+    static final int FOUR_CLASSES = 4;
+
     /** Bookings that take a spot. */
     static final List<BookingStatus> TAKES_A_SPOT = List.of(BookingStatus.BOOKED, BookingStatus.ATTENDED);
 
@@ -63,17 +72,21 @@ public class Registrations {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US);
 
     private final DanceClassRepository classes;
+    private final ClassScheduleRepository schedules;
     private final ClassSessionRepository sessions;
     private final StudentRepository students;
     private final BookingRepository bookings;
     private final RegistrationMonthRepository openMonths;
     private final Clock clock;
 
-    /** clock: the system clock unless a Clock bean exists (tests pin "today" with one). */
-    public Registrations(DanceClassRepository classes, ClassSessionRepository sessions,
-                         StudentRepository students, BookingRepository bookings,
+    /**
+     * clock: the system clock unless a Clock bean exists (tests pin "today" with one).
+     */
+    public Registrations(DanceClassRepository classes, ClassScheduleRepository schedules,
+                         ClassSessionRepository sessions, StudentRepository students, BookingRepository bookings,
                          RegistrationMonthRepository openMonths, ObjectProvider<Clock> clock) {
         this.classes = classes;
+        this.schedules = schedules;
         this.sessions = sessions;
         this.students = students;
         this.bookings = bookings;
@@ -88,6 +101,16 @@ public class Registrations {
     @Transactional(readOnly = true)
     public ClassMonth datesIn(String classSlug, YearMonth month) {
         DanceClassEntity danceClass = findClass(classSlug);
+        return monthOf(danceClass.getSlug(), List.of(danceClass), month);
+    }
+
+    /** Like datesIn, but every class on the website together ("Register mixed classes"); classId is null. */
+    @Transactional(readOnly = true)
+    public ClassMonth calendarIn(YearMonth month) {
+        return monthOf(null, classes.findByActiveTrueOrderBySortOrderAsc(), month);
+    }
+
+    private ClassMonth monthOf(String classId, List<DanceClassEntity> shownClasses, YearMonth month) {
         LocalDate today = today();
         YearMonth current = YearMonth.from(today);
         List<YearMonth> open = openMonthsFrom(current);
@@ -97,10 +120,12 @@ public class Registrations {
         boolean isOpen = open.contains(shown);
         LocalDate from = max(shown.atDay(1), today);
         LocalDate to = shown.atEndOfMonth();
-        List<ClassDate> dates = !isOpen || from.isAfter(to) ? List.of() : datesBetween(danceClass, from, to);
-
-        return new ClassMonth(danceClass.getSlug(), shown.toString(), current.toString(), last.toString(),
-                isOpen, dates);
+        List<ClassDate> dates = new ArrayList<>();
+        if (isOpen && !from.isAfter(to)) {
+            shownClasses.forEach(c -> dates.addAll(datesBetween(c, from, to)));
+            dates.sort(Comparator.comparing(ClassDate::startsAt).thenComparing(ClassDate::className));
+        }
+        return new ClassMonth(classId, shown.toString(), current.toString(), last.toString(), isOpen, dates);
     }
 
     /** Months open for registration, from the given one on, soonest first. */
@@ -114,59 +139,173 @@ public class Registrations {
      * Books every picked date, or none: each date is checked (and its session locked) before anything
      * is written, so one full, cancelled or already-booked date leaves the others untouched.
      * Error messages start with the date at fault, e.g. "Tue, Dec 8: Sorry, this class is full…".
-     * A student who already used their free first class of this class must confirm (paidOk) first.
+     * A student who already used their free first class of a picked class must confirm (paidOk) first.
      */
-    public RegistrationResponse register(String classSlug, Registration request) {
-        DanceClassEntity danceClass = findClass(classSlug);
+    public RegistrationResponse register(String classSlug, Registration request, ReceiptFile receipt) {
+        return book(findClass(classSlug), request, receipt);
+    }
 
+    /** Like register, but the picks may be dates of different classes ("Register mixed classes"). */
+    public RegistrationResponse registerMixed(Registration request, ReceiptFile receipt) {
+        return book(null, request, receipt);
+    }
+
+    /**
+     * onlyClass: every pick must be a time of this class; null = any class on the website.
+     * receipt: the Zelle receipt image, required when paying through Zelle; only checked here (the
+     * controller emails it), never saved.
+     */
+    private RegistrationResponse book(DanceClassEntity onlyClass, Registration request, ReceiptFile receipt) {
         // Duplicates dropped; soonest first, so concurrent requests lock sessions in the same order
         List<Pick> picks = request.picks().stream()
                 .distinct()
-                .map(p -> resolve(danceClass, p))
+                .map(p -> resolve(onlyClass, p))
                 .sorted(Comparator.comparing(Pick::startsAt))
                 .toList();
 
         Student student = findOrCreateStudent(request);
         List<Spot> spots = new ArrayList<>();
         for (Pick pick : picks) {
-            spots.add(lockSpot(danceClass, pick, student));
-        }
-        boolean freeClassUsed = freeClassUsed(student, danceClass);
-        if (freeClassUsed && !request.paidOk()) {
-            throw freeClassUsedError(danceClass);
+            spots.add(lockSpot(pick, student));
         }
 
-        List<BookedDate> booked = new ArrayList<>();
-        for (Spot spot : spots) {
+        // The picked classes, in date order, and those whose free first class this student already used
+        Map<Long, DanceClassEntity> picked = new LinkedHashMap<>();
+        picks.forEach(p -> picked.putIfAbsent(p.danceClass().getId(), p.danceClass()));
+        List<DanceClassEntity> freeClassUsed = picked.values().stream().filter(c -> freeClassUsed(student, c)).toList();
+        if (!freeClassUsed.isEmpty() && !request.paidOk()) {
+            throw freeClassUsedError(freeClassUsed);
+        }
+
+        // Priced before anything is written, so this registration's own bookings don't use up the free class
+        List<BookedDate> priced = priceOf(picks, freeClassUsed.stream().map(DanceClassEntity::getId).toList());
+        BigDecimal total = totalOf(priced);
+        boolean nothingToPay = total != null && total.signum() == 0;
+        PaymentMethod payment = nothingToPay ? null : request.paymentMethod();
+        if (payment == null && !nothingToPay) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose how you'll pay: in person or through Zelle.");
+        }
+        if (payment == PaymentMethod.ZELLE && receipt == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Upload the image of your Zelle receipt once you've paid.");
+        }
+        // One id per bundle (class + bundle number), shared by its 4 bookings
+        Map<String, UUID> bundleIds = new LinkedHashMap<>();
+        for (int i = 0; i < spots.size(); i++) {
+            Spot spot = spots.get(i);
+            BookedDate line = priced.get(i);
+            UUID bundleId = line.bundle() == null ? null : bundleIds.computeIfAbsent(
+                    spot.pick().danceClass().getId() + "#" + line.bundle(), k -> UUID.randomUUID());
             Booking booking = spot.previous();
             if (booking == null) {
-                booking = bookings.save(new Booking(spot.session(), student));
+                booking = new Booking(spot.session(), student, clock.instant());
             } else {
                 booking.rebook();   // was cancelled (or waitlisted / no-show) before
             }
-            String time = spot.pick().slot().getStartTime().format(TIME);
-            log.info("REGISTRATION #{}: '{}' <{}> for {} on {} at {}{}", booking.getId(), student.getFullName(),
-                    student.getEmail(), danceClass.getName(), spot.pick().date(), time,
-                    freeClassUsed ? " (free first class already used)" : "");
-            booked.add(new BookedDate(spot.pick().date(), time, spot.pick().startsAt()));
+            booking.setPrice(line.price());
+            booking.setPaymentMethod(payment);
+            booking.setBundleId(bundleId);
+            booking = bookings.save(booking);
+            log.info("REGISTRATION #{}: '{}' <{}> for {} on {} at {}, {} {}, paying {}", booking.getId(),
+                    student.getFullName(), student.getEmail(), line.className(), line.date(), line.time(), line.rate(),
+                    line.price() == null ? "(no price set)" : "$" + line.price(), payment == null ? "nothing" : payment);
         }
-        return new RegistrationResponse("registered", danceClass.getName(), booked);
+        return new RegistrationResponse("registered",
+                names(picked.values().stream().map(DanceClassEntity::getName).toList()), priced, total, payment,
+                payment == PaymentMethod.ZELLE);
+    }
+
+    /**
+     * What the picks would cost, without booking anything. Checks each pick like a registration does
+     * (open month, offered that day, not started) but not spots left, which can change before booking.
+     */
+    @Transactional(readOnly = true)
+    public Quote quote(QuoteRequest request) {
+        List<Pick> picks = request.picks().stream()
+                .distinct()
+                .map(p -> resolve(null, p))
+                .sorted(Comparator.comparing(Pick::startsAt))
+                .toList();
+        String email = request.email() == null ? "" : request.email().trim();
+        Student student = email.isEmpty() ? null : students.findByEmailIgnoreCase(email).orElse(null);
+        List<Long> freeClassUsed = student == null ? List.of() : picks.stream()
+                .map(Pick::danceClass)
+                .distinct()
+                .filter(c -> freeClassUsed(student, c))
+                .map(DanceClassEntity::getId)
+                .toList();
+        List<BookedDate> priced = priceOf(picks, freeClassUsed);
+        return new Quote(priced, totalOf(priced));
+    }
+
+    /**
+     * Prices picks (soonest first), class by class, in bundles of 4:
+     *  - each full group of 4 dates of a class (in date order) is a bundle: its dates cost
+     *    price_4_classes each. 5 dates = a bundle of 4 + 1 at the regular price; 8 dates = 2 bundles;
+     *  - leftover dates (fewer than 4) cost dance_class.price;
+     *  - first registration in a class (its free first class isn't used yet): the earliest date is free
+     *    and does NOT count towards a bundle. So 4 dates = free + 3 at the regular price, and
+     *    5 dates = free + a bundle of 4.
+     * A class without a 4-class rate has no bundles; a missing price gives null ("to be confirmed").
+     */
+    private static List<BookedDate> priceOf(List<Pick> picks, List<Long> freeClassUsedIds) {
+        Map<Long, Long> datesPerClass = picks.stream()
+                .collect(Collectors.groupingBy(p -> p.danceClass().getId(), Collectors.counting()));
+        Map<Long, Integer> seenPerClass = new LinkedHashMap<>();
+        List<BookedDate> priced = new ArrayList<>();
+        for (Pick pick : picks) {
+            DanceClassEntity c = pick.danceClass();
+            int index = seenPerClass.merge(c.getId(), 1, Integer::sum) - 1;   // 0 = this class's first date
+            boolean firstTime = !freeClassUsedIds.contains(c.getId());
+            // The free date is left out of the bundles: count and place the paid dates only
+            int skipped = firstTime ? 1 : 0;
+            long paidDates = datesPerClass.get(c.getId()) - skipped;
+            long inBundles = paidDates / FOUR_CLASSES * FOUR_CLASSES;
+            int paidIndex = index - skipped;   // -1 = the free date
+            Integer bundle = c.getPrice4Classes() != null && paidIndex >= 0 && paidIndex < inBundles
+                    ? paidIndex / FOUR_CLASSES + 1 : null;
+
+            Rate rate;
+            BigDecimal price;
+            if (firstTime && index == 0) {
+                rate = Rate.FREE_FIRST_CLASS;
+                price = BigDecimal.ZERO.setScale(2);
+            } else if (bundle != null) {
+                rate = Rate.FOUR_CLASS_RATE;
+                price = c.getPrice4Classes();
+            } else {
+                rate = Rate.REGULAR;
+                price = c.getPrice();
+            }
+            priced.add(new BookedDate(pick.date(), pick.slot().getStartTime().format(TIME), pick.startsAt(),
+                    c.getName(), price, rate, bundle));
+        }
+        return priced;
+    }
+
+    /** Sum of the prices; null when any is unknown. */
+    private static BigDecimal totalOf(List<BookedDate> dates) {
+        if (dates.stream().anyMatch(d -> d.price() == null)) {
+            return null;
+        }
+        return dates.stream().map(BookedDate::price).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 
     /** A picked date matched to its weekly slot. */
     private record Pick(ClassSchedule slot, LocalDate date, Instant startsAt) {
+        DanceClassEntity danceClass() { return slot.getDanceClass(); }
     }
 
     /** A pick whose session is locked and has room; previous = the student's earlier, non-active booking. */
     private record Spot(Pick pick, ClassSession session, Booking previous) {
     }
 
-    /** Checks a pick against the class's schedule; writes nothing. */
-    private Pick resolve(DanceClassEntity danceClass, ClassPick pick) {
+    /** Checks a pick against the schedule (and onlyClass, if given); writes nothing. */
+    private Pick resolve(DanceClassEntity onlyClass, ClassPick pick) {
         LocalDate date = pick.date();
-        ClassSchedule slot = danceClass.getSchedules().stream()
-                .filter(s -> s.getId().equals(pick.scheduleId()))
-                .findFirst()
+        ClassSchedule slot = schedules.findById(pick.scheduleId())
+                .filter(s -> s.getDanceClass().isActive())
+                .filter(s -> onlyClass == null || s.getDanceClass().getId().equals(onlyClass.getId()))
                 .orElseThrow(() -> refuse(HttpStatus.NOT_FOUND, date, "That class time no longer exists."));
 
         Instant startsAt = startOf(slot, date);
@@ -185,9 +324,9 @@ public class Registrations {
     }
 
     /** Creates (if needed) and locks the pick's session, and checks the student can take a spot in it. */
-    private Spot lockSpot(DanceClassEntity danceClass, Pick pick, Student student) {
+    private Spot lockSpot(Pick pick, Student student) {
         ClassSchedule slot = pick.slot();
-        sessions.insertIfAbsent(slot.getId(), danceClass.getId(),
+        sessions.insertIfAbsent(slot.getId(), pick.danceClass().getId(),
                 slot.getInstructor() == null ? null : slot.getInstructor().getId(),
                 pick.startsAt(), pick.startsAt().plus(Duration.ofMinutes(slot.effectiveDurationMin())), slot.effectiveCapacity());
         ClassSession session = sessions.lockByScheduleAndStart(slot.getId(), pick.startsAt()).orElseThrow();
@@ -196,14 +335,147 @@ public class Registrations {
         }
 
         Booking booking = bookings.findBySessionIdAndStudentId(session.getId(), student.getId()).orElse(null);
+        String name = pick.danceClass().getName();
         if (booking != null && TAKES_A_SPOT.contains(booking.getStatus())) {
-            throw refuse(HttpStatus.CONFLICT, pick.date(), "You're already registered for this class on that date.");
+            throw refuse(HttpStatus.CONFLICT, pick.date(), "You're already registered for " + name + " on that date.");
         }
         long taken = bookings.countBySessionIdAndStatusIn(session.getId(), TAKES_A_SPOT);
         if (taken >= session.getCapacity()) {
-            throw refuse(HttpStatus.CONFLICT, pick.date(), "Sorry, this class is full on that date. Please pick another one.");
+            throw refuse(HttpStatus.CONFLICT, pick.date(), "Sorry, " + name + " is full on that date. Please pick another one.");
         }
         return new Spot(pick, session, booking);
+    }
+
+    // ------------------------------------------------------------------ Rescheduling
+
+    /** A class can be moved to a date up to this many days after the student registered for it. */
+    static final int RESCHEDULE_DAYS = 30;
+    /** ...and only until this long before it starts. */
+    static final Duration RESCHEDULE_NOTICE = Duration.ofHours(1);
+
+    /**
+     * "Reschedule Classes": the student registered with this email, or with this first and last name, and
+     * their upcoming classes. 404 when no one matches; 409 when several students share the name.
+     */
+    @Transactional(readOnly = true)
+    public StudentClasses findClasses(String query) {
+        return classesOf(findStudent(query));
+    }
+
+    /**
+     * Moves one of the student's upcoming classes to another date and time of the same class, keeping its
+     * price, payment and bundle. Refused less than 1 hour before the class starts, after the 30 days from
+     * registering, to a date after those 30 days, or to a date that is full, closed or not offered.
+     */
+    public Moved reschedule(RescheduleRequest request) {
+        Student student = findStudent(request.query());
+        Booking booking = bookings.findById(request.bookingId())
+                .filter(b -> b.getStudent().getId().equals(student.getId()))
+                .filter(b -> b.getStatus() == BookingStatus.BOOKED)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "We couldn't find that class in your registrations."));
+        String cannotChange = cannotChange(booking);
+        if (cannotChange != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, cannotChange);
+        }
+        LocalDate lastDate = lastDateOf(booking);
+        if (request.date().isAfter(lastDate)) {
+            throw refuse(HttpStatus.BAD_REQUEST, request.date(), "You can only move this class to a date up to "
+                    + lastDate.format(SHORT_DATE) + ", 30 days after you registered.");
+        }
+
+        ClassSession from = booking.getSession();
+        Pick pick = resolve(from.getDanceClass(), new ClassPick(request.scheduleId(), request.date()));
+        if (pick.startsAt().equals(from.getStartsAt())) {
+            throw refuse(HttpStatus.BAD_REQUEST, request.date(), "That's already the date and time of your class.");
+        }
+        Spot spot = lockSpot(pick, student);
+        if (spot.previous() != null) {
+            // An old, cancelled booking of that date: replaced by the one being moved there
+            bookings.delete(spot.previous());
+            bookings.flush();
+        }
+        ZonedDateTime oldStart = from.getStartsAt().atZone(STUDIO_ZONE);
+        booking.moveTo(spot.session());
+        bookings.flush();
+
+        String className = from.getDanceClass().getName();
+        String fromTime = oldStart.format(TIME);
+        String toTime = pick.slot().getStartTime().format(TIME);
+        log.info("RESCHEDULED booking #{}: '{}' <{}> moved {} from {} {} to {} {}", booking.getId(),
+                student.getFullName(), student.getEmail(), className, oldStart.toLocalDate(), fromTime,
+                pick.date(), toTime);
+        return new Moved(new RescheduleResult(className, oldStart.toLocalDate(), fromTime, pick.date(), toTime,
+                classesOf(student)), student.getFullName(), student.getEmail());
+    }
+
+    /** A class was moved: the reply for the website, and who to email (kept on the server). */
+    public record Moved(RescheduleResult result, String fullName, String email) {
+    }
+
+    private StudentClasses classesOf(Student student) {
+        Instant now = clock.instant();
+        List<ScheduledClass> upcoming = bookings.findByStudentIdOrderByBookedAtDesc(student.getId()).stream()
+                .filter(b -> b.getStatus() == BookingStatus.BOOKED && b.getSession().getStartsAt().isAfter(now))
+                .sorted(Comparator.comparing(b -> b.getSession().getStartsAt()))
+                .map(this::scheduled)
+                .toList();
+        return new StudentClasses(student.getFirstName(), upcoming);
+    }
+
+    private ScheduledClass scheduled(Booking b) {
+        ClassSession session = b.getSession();
+        ZonedDateTime start = session.getStartsAt().atZone(STUDIO_ZONE);
+        DanceClassEntity c = session.getDanceClass();
+        long scheduleId = session.getSchedule() == null ? 0 : session.getSchedule().getId();
+        return new ScheduledClass(b.getId(), c.getSlug(), c.getName(), scheduleId, start.toLocalDate(),
+                start.format(TIME), session.getStartsAt(), lastDateOf(b), cannotChange(b));
+    }
+
+    /** The latest date a booking can be moved to: 30 days after the student registered for it. */
+    private static LocalDate lastDateOf(Booking b) {
+        return b.getBookedAt().atZone(STUDIO_ZONE).toLocalDate().plusDays(RESCHEDULE_DAYS);
+    }
+
+    /** Why this booking can't be moved now; null = it can. */
+    private String cannotChange(Booking b) {
+        Instant startsAt = b.getSession().getStartsAt();
+        if (!clock.instant().isBefore(startsAt.minus(RESCHEDULE_NOTICE))) {
+            return "This class starts in less than 1 hour, so it can no longer be changed. Classes can be changed "
+                    + "up to 1 hour before they start.";
+        }
+        LocalDate lastDate = lastDateOf(b);
+        if (today().isAfter(lastDate)) {
+            return "Classes can be changed within 30 days of registering. Your 30 days for this class ended on "
+                    + lastDate.format(SHORT_DATE) + ".";
+        }
+        return null;
+    }
+
+    /**
+     * The student with this email (when it has an "@"), or with exactly this first and last name, ignoring
+     * case and extra spaces.
+     */
+    private Student findStudent(String query) {
+        String wanted = query == null ? "" : query.trim().replaceAll("\\s+", " ");
+        if (wanted.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter your email address or your name.");
+        }
+        ResponseStatusException notFound = new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "We couldn't find a registration for \"" + wanted + "\". Please check it, or try the email "
+                        + "address you registered with.");
+        if (wanted.contains("@")) {
+            return students.findByEmailIgnoreCase(wanted).orElseThrow(() -> notFound);
+        }
+        List<Student> named = students.findByFullName(wanted);
+        if (named.isEmpty()) {
+            throw notFound;
+        }
+        if (named.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "More than one student has that name. Please enter the email address you registered with.");
+        }
+        return named.getFirst();
     }
 
     /**
@@ -215,18 +487,42 @@ public class Registrations {
                 student.getId(), danceClass.getId(), BookingStatus.CANCELLED);
     }
 
-    /** 409 with code FREE_CLASS_USED, so the website can ask the student to confirm a paid class. */
-    private static ResponseStatusException freeClassUsedError(DanceClassEntity danceClass) {
+    /** 409 with code FREE_CLASS_USED, so the website can ask the student to confirm paid classes. */
+    private static ResponseStatusException freeClassUsedError(List<DanceClassEntity> used) {
+        String names = names(used.stream().map(DanceClassEntity::getName).toList());
         ResponseStatusException error = new ResponseStatusException(HttpStatus.CONFLICT,
-                "This email has already been registered for " + danceClass.getName()
-                        + ", so the free first class benefit for " + danceClass.getName() + " can no longer be used.");
+                "This email has already been registered for " + names
+                        + ", so the free first class benefit for " + names + " can no longer be used.");
         error.getBody().setProperty("code", FREE_CLASS_USED);
         return error;
+    }
+
+    /** ["Bachata"] -> "Bachata"; ["Bachata", "Ballet", "Barre"] -> "Bachata, Ballet and Barre" */
+    static String names(List<String> names) {
+        if (names.size() <= 1) {
+            return String.join("", names);
+        }
+        return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
     }
 
     /** "Tue, Dec 8: " + message */
     private static ResponseStatusException refuse(HttpStatus status, LocalDate date, String message) {
         return new ResponseStatusException(status, date.format(SHORT_DATE) + ": " + message);
+    }
+
+    /**
+     * For the class cards: each weekly time's next date (from now, within 8 weeks) with its spots
+     * left and capacity, keyed by class_schedule id. Not limited to open months; cancelled dates are
+     * skipped. A time with no date in that window is missing from the map.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, ClassDate> nextDatePerSlot(DanceClassEntity danceClass) {
+        LocalDate today = today();
+        Map<Long, ClassDate> next = new LinkedHashMap<>();
+        for (ClassDate date : datesBetween(danceClass, today, today.plusWeeks(8))) {
+            next.putIfAbsent(date.scheduleId(), date);   // dates are soonest first
+        }
+        return next;
     }
 
     private List<ClassDate> datesBetween(DanceClassEntity danceClass, LocalDate from, LocalDate to) {
@@ -250,15 +546,19 @@ public class Registrations {
                 }
                 ClassSession session = existing.get(key(slot.getId(), startsAt));
                 int spotsLeft;
+                int capacity;
                 if (session == null) {
-                    spotsLeft = slot.effectiveCapacity();
+                    capacity = slot.effectiveCapacity();
+                    spotsLeft = capacity;
                 } else if (session.getStatus() != SessionStatus.SCHEDULED) {
                     continue;
                 } else {
                     long taken = bookings.countBySessionIdAndStatusIn(session.getId(), TAKES_A_SPOT);
-                    spotsLeft = (int) Math.max(0, session.getCapacity() - taken);
+                    capacity = session.getCapacity();
+                    spotsLeft = (int) Math.max(0, capacity - taken);
                 }
-                dates.add(new ClassDate(slot.getId(), day, slot.getStartTime().format(TIME), startsAt, spotsLeft));
+                dates.add(new ClassDate(slot.getId(), day, slot.getStartTime().format(TIME), startsAt, spotsLeft,
+                        capacity, danceClass.getSlug(), danceClass.getName()));
             }
         }
         dates.sort(Comparator.comparing(ClassDate::startsAt));

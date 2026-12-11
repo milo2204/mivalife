@@ -43,6 +43,11 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, Long
                         @Param("capacity") int capacity);
 
     /** The session for a weekly slot on one date, locked until the transaction ends so spots can't be oversold. */
+    /** Deletes every dated session of a class (its bookings must be deleted first). Returns how many. */
+    @Modifying
+    @Query(value = "DELETE FROM class_session WHERE dance_class_id = :classId", nativeQuery = true)
+    int deleteAllOfClass(@Param("classId") Long danceClassId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM ClassSession s WHERE s.schedule.id = :scheduleId AND s.startsAt = :startsAt")
     Optional<ClassSession> lockByScheduleAndStart(@Param("scheduleId") Long scheduleId, @Param("startsAt") Instant startsAt);

@@ -1,0 +1,198 @@
+// JSON shapes of the admin API (backend packages com.miva.admin and com.miva.security).
+
+/** backend: AuthController.UserInfo */
+export interface UserInfo {
+  email: string;
+  firstName: string;
+  lastName: string;
+  /** the user's own role, e.g. "ADMIN" */
+  role: string;
+  /** that role and every role it inherits, e.g. ["ADMIN", "INSTRUCTOR", "STUDENT"] */
+  roles: string[];
+  /** every permission granted through those roles, e.g. "classes.manage" */
+  permissions: string[];
+}
+
+/** backend: AuthController.SessionInfo (GET /api/auth/session) */
+export interface SessionInfo {
+  user: UserInfo | null;
+}
+
+/** backend: com.miva.admin.AdminClass.Slot */
+export interface AdminSlot {
+  id: number;
+  /** 1 = Monday ... 7 = Sunday */
+  dayOfWeek: number;
+  /** "19:30" */
+  startTime: string;
+  /** null = the class's duration */
+  durationMin: number | null;
+  /** null = the class's default capacity */
+  capacity: number | null;
+  instructorId: number | null;
+  instructorName: string | null;
+  validFrom: string;
+  validUntil: string | null;
+  /** false = removed (kept because past sessions point to it) */
+  active: boolean;
+}
+
+/** backend: com.miva.admin.AdminClass */
+export interface AdminClass {
+  id: number;
+  slug: string;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  description: string;
+  level: string;
+  durationMin: number;
+  defaultCapacity: number;
+  /** cost of one class in US dollars, e.g. 18.5; null = not set yet */
+  price: number | null;
+  /** cost of each class when the student takes 4 classes, in US dollars, e.g. 16 (4 classes = 4 x this); null = not set yet */
+  price4Classes: number | null;
+  /** false = hidden from the website */
+  active: boolean;
+  sortOrder: number;
+  schedules: AdminSlot[];
+}
+
+/** backend: com.miva.admin.ClassForm (POST /api/admin/classes, PUT /api/admin/classes/{id}) */
+export interface ClassForm {
+  /** only when adding; empty = made from the name */
+  slug: string;
+  name: string;
+  categoryId: number;
+  description: string;
+  level: string;
+  durationMin: number;
+  defaultCapacity: number;
+  /** cost of one class in US dollars; required when adding; null when editing = keep as is */
+  price: number | null;
+  /** cost of each class when the student takes 4 classes, in US dollars; same rules as price */
+  price4Classes: number | null;
+  active: boolean;
+}
+
+/** backend: com.miva.admin.SlotForm (POST /api/admin/classes/{id}/schedules) */
+export interface SlotForm {
+  dayOfWeek: number;
+  /** "19:30" */
+  startTime: string;
+  durationMin: number | null;
+  capacity: number | null;
+  instructorId: number | null;
+  validFrom: string | null;
+  validUntil: string | null;
+}
+
+/** backend: com.miva.admin.AdminOptions */
+/** backend: com.miva.admin.AdminCategory */
+export interface AdminCategory {
+  id: number;
+  slug: string;
+  name: string;
+  sortOrder: number;
+  /** names of the classes in it, hidden ones too */
+  classes: string[];
+}
+
+/** backend: com.miva.admin.CategoryForm */
+export interface CategoryForm {
+  /** only used when adding; "" = made from the name */
+  slug: string;
+  name: string;
+  /** null when adding = last */
+  sortOrder: number | null;
+}
+
+/** What deleting a class removes (GET /api/admin/classes/{id}/usage; also what DELETE returns). */
+export interface ClassUsage {
+  id: number;
+  name: string;
+  /** bookings of any date of the class, cancelled ones not counted */
+  registrations: number;
+  /** of those, how many were marked Paid */
+  paid: number;
+}
+
+export interface AdminOptions {
+  categories: { id: number; name: string }[];
+  instructors: { id: number; name: string }[];
+}
+
+/** backend: com.miva.admin.MonthStatus */
+export interface MonthStatus {
+  /** "2027-01" */
+  month: string;
+  open: boolean;
+  openedAt: string | null;
+  openedBy: string | null;
+}
+
+/** Permission codes the admin page uses (table permission) */
+export const PERMISSIONS = {
+  classes: "classes.manage",
+  schedules: "schedules.manage",
+  months: "registration_months.manage",
+  registrations: "registrations.view",
+  payments: "payments.verify",
+} as const;
+
+/** backend: com.miva.admin.RegisteredStudent.Booking (one booked date) */
+export interface RegisteredBooking {
+  id: number;
+  className: string;
+  /** "2027-01-05", in the studio's time zone */
+  date: string;
+  /** "7:30 PM" */
+  time: string;
+  startsAt: string;
+  /** 0 = free first class; null = to be confirmed */
+  price: number | null;
+  /** null = free class, nothing to pay */
+  paymentMethod: "IN_PERSON" | "ZELLE" | null;
+  status: "BOOKED" | "WAITLISTED" | "CANCELLED" | "ATTENDED" | "NO_SHOW";
+  bookedAt: string;
+  /** whether the studio verified the payment (Paid / Not paid) */
+  paymentStatus: PaymentStatus;
+  /** something to pay and not cancelled: only these can be marked Paid or Not paid */
+  toPay: boolean;
+  /** shared by the 4 bookings of one 4-class bundle; null = not bought in a bundle */
+  bundleId: string | null;
+}
+
+/** backend: com.miva.admin.RegisteredStudent (GET /api/admin/students, admins only) */
+export interface RegisteredStudent {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  /** how they chose to pay, over all their bookings; empty = only free classes */
+  paymentMethods: ("IN_PERSON" | "ZELLE")[];
+  /** bookings that hold a spot (not cancelled) */
+  classes: number;
+  /** null = a price is still to be confirmed */
+  total: number | null;
+  lastBookedAt: string;
+  /** most recently registered first */
+  bookings: RegisteredBooking[];
+}
+
+/** backend: com.miva.domain.PaymentStatus. PENDING = not checked yet */
+export type PaymentStatus = "PENDING" | "VERIFIED" | "NOT_VERIFIED";
+
+/** backend: com.miva.admin.PaymentForm (body of POST /api/admin/students/{id}/payment) */
+export interface PaymentForm {
+  status: PaymentStatus;
+  bookingIds: number[];
+}
+
+/** backend: com.miva.admin.PaymentResult */
+export interface PaymentResult {
+  /** the student's row with the new payment status */
+  student: RegisteredStudent;
+  /** an email is on its way to the student */
+  emailed: boolean;
+}
