@@ -56,6 +56,10 @@ export interface AdminClass {
   active: boolean;
   sortOrder: number;
   schedules: AdminSlot[];
+  /** Spanish text for the website's Spanish page; null = the English text is shown */
+  nameEs: string | null;
+  descriptionEs: string | null;
+  levelEs: string | null;
 }
 
 /** backend: com.miva.admin.ClassForm (POST /api/admin/classes, PUT /api/admin/classes/{id}) */
@@ -73,6 +77,10 @@ export interface ClassForm {
   /** cost of each class when the student takes 4 classes, in US dollars; same rules as price */
   price4Classes: number | null;
   active: boolean;
+  /** Spanish text for the website's Spanish page; "" = show the English text */
+  nameEs: string;
+  descriptionEs: string;
+  levelEs: string;
 }
 
 /** backend: com.miva.admin.SlotForm (POST /api/admin/classes/{id}/schedules) */
@@ -96,6 +104,8 @@ export interface AdminCategory {
   sortOrder: number;
   /** names of the classes in it, hidden ones too */
   classes: string[];
+  /** Spanish name for the website's Spanish page; null = the English one is shown */
+  nameEs: string | null;
 }
 
 /** backend: com.miva.admin.CategoryForm */
@@ -105,6 +115,8 @@ export interface CategoryForm {
   name: string;
   /** null when adding = last */
   sortOrder: number | null;
+  /** Spanish name for the website's Spanish page; "" = show the English name */
+  nameEs: string;
 }
 
 /** What deleting a class removes (GET /api/admin/classes/{id}/usage; also what DELETE returns). */
@@ -138,7 +150,16 @@ export const PERMISSIONS = {
   months: "registration_months.manage",
   registrations: "registrations.view",
   payments: "payments.verify",
+  deleteRegistrations: "registrations.delete",
 } as const;
+
+/** backend: com.miva.admin.BookingsDeleted */
+export interface BookingsDeleted {
+  /** how many bookings were deleted (a 4-class bundle counts 4) */
+  bookings: number;
+  /** the student's updated row; null when they have no bookings left or were deleted */
+  student: RegisteredStudent | null;
+}
 
 /** backend: com.miva.admin.RegisteredStudent.Booking (one booked date) */
 export interface RegisteredBooking {

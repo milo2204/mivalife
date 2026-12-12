@@ -9,13 +9,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import com.miva.domain.InquiryEntity;
 import com.miva.mail.CancellationPolicy;
+import com.miva.mail.EmailLayout;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 
 /**
  * Emails the studio when someone sends the contact form.
@@ -55,16 +59,18 @@ public class InquiryNotifier {
             return;
         }
         try {
-            sender.send(message(inquiry));
+            sender.send(message(sender, inquiry));
             log.info("INQUIRY #{} emailed to {}", inquiry.getId(), to);
-        } catch (MailException e) {
+        } catch (MailException | MessagingException e) {
             log.error("INQUIRY #{} saved, but the notification email to {} failed: {}",
                     inquiry.getId(), to, e.getMessage());
         }
     }
 
-    SimpleMailMessage message(InquiryEntity inquiry) {
-        SimpleMailMessage mail = new SimpleMailMessage();
+    /** Plain text plus the MIVA LIFE HTML version (EmailLayout); mail apps show the HTML one. */
+    MimeMessage message(JavaMailSender sender, InquiryEntity inquiry) throws MessagingException {
+        MimeMessage message = sender.createMimeMessage();
+        MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8");
         mail.setTo(to.split("\\s*,\\s*"));
         if (!from.isEmpty()) {
             mail.setFrom(from);
@@ -72,6 +78,17 @@ public class InquiryNotifier {
         mail.setReplyTo(inquiry.getEmail());
         String about = inquiry.getInterestedIn() == null ? "" : " (" + oneLine(inquiry.getInterestedIn()) + ")";
         mail.setSubject("New MIVA inquiry from " + oneLine(inquiry.getName()) + about);
+        String received = WHEN.format(inquiry.getCreatedAt().atZone(zone));
+        String html = EmailLayout.page("New message from the website",
+                EmailLayout.p("Someone sent the contact form on the website.")
+                        + EmailLayout.details("Name", inquiry.getName(), "Email", inquiry.getEmail(),
+                                "Phone", orDash(inquiry.getPhone()), "Interested in", orDash(inquiry.getInterestedIn()),
+                                "Received", received)
+                        + EmailLayout.subheading("Message")
+                        + EmailLayout.box(EmailLayout.escape(inquiry.getMessage()).replace("\r\n", "\n")
+                                .replace("\n", "<br>"), EmailLayout.Tone.OK)
+                        + EmailLayout.note("Reply to this email to answer " + EmailLayout.escape(inquiry.getName())
+                                + " directly. Inquiry #" + inquiry.getId() + " in the database."));
         mail.setText("""
                 New message from the website contact form.
 
@@ -91,11 +108,11 @@ public class InquiryNotifier {
                 inquiry.getEmail(),
                 orDash(inquiry.getPhone()),
                 orDash(inquiry.getInterestedIn()),
-                WHEN.format(inquiry.getCreatedAt().atZone(zone)),
+                received,
                 inquiry.getMessage(),
                 inquiry.getName(),
-                inquiry.getId()) + CancellationPolicy.TEXT);
-        return mail;
+                inquiry.getId()) + CancellationPolicy.TEXT, html);
+        return message;
     }
 
     /** Keeps form text from adding lines to the email headers. */

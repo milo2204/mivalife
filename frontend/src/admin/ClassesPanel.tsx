@@ -27,6 +27,9 @@ function toForm(c: AdminClass): ClassForm {
     price: c.price,
     price4Classes: c.price4Classes,
     active: c.active,
+    nameEs: c.nameEs ?? "",
+    descriptionEs: c.descriptionEs ?? "",
+    levelEs: c.levelEs ?? "",
   };
 }
 

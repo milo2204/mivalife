@@ -1,6 +1,7 @@
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { money } from "../pricing";
+import { useLang } from "../i18n";
 import { loadRegistration } from "./saved";
 import SummaryColumns from "./SummaryColumns";
 
@@ -9,6 +10,7 @@ import SummaryColumns from "./SummaryColumns";
  * Left: the classes booked. Right: what they cost (bundles of 4 with subtotals, total at the bottom).
  */
 export default function RegistrationPage() {
+  const { t } = useLang();
   const saved = loadRegistration();
 
   if (!saved) {
@@ -16,10 +18,10 @@ export default function RegistrationPage() {
       <>
         <Header base="/" />
         <main className="container summary summary--empty">
-          <h1>No registration to show</h1>
-          <p className="muted">Pick your classes on the home page to register.</p>
+          <h1>{t.registration.emptyTitle}</h1>
+          <p className="muted">{t.registration.emptyText}</p>
           <a className="btn" href="/#classes">
-            See the classes
+            {t.registration.seeClasses}
           </a>
         </main>
         <Footer base="/" />
@@ -34,35 +36,28 @@ export default function RegistrationPage() {
       <Header base="/" />
       <main className="container summary">
         <header className="summary__head">
-          <p className="notice notice--ok">You're registration is being processed!</p>
-          <h1>Thank you for your registration.</h1>
+          <p className="notice notice--ok">{t.registration.processing}</p>
+          <h1>{t.registration.title}</h1>
           {result.paymentMethod === "ZELLE" ? (
-            <p className="muted">
-              We have received your registration. Your receipt is on the way to {email}.
-            </p>
+            <p className="muted">{t.registration.zelleReceived(email)}</p>
           ) : (
-            <p className="muted">
-              For {name}. A confirmation is on its way to {email}. See you at the studio. Please arrive 10
-              minutes early.
-            </p>
+            <p className="muted">{t.registration.inPersonReceived(name, email)}</p>
           )}
         </header>
 
         {/* The payment message first, above the classes and cost */}
         {result.paymentMethod && (
           <section className="summary__panel payment-done" aria-labelledby="payment-done-title">
-            <h2 id="payment-done-title">Payment</h2>
+            <h2 id="payment-done-title">{t.registration.payment}</h2>
             {result.paymentMethod === "IN_PERSON" ? (
               <p>
-                <strong>In person.</strong> Please pay{result.total === null ? "" : ` ${money(result.total)}`} at the
-                studio before your first class.
+                <strong>{t.registration.inPerson}</strong>{" "}
+                {t.registration.payAtStudio(result.total === null ? null : money(result.total))}
               </p>
             ) : (
               <p>
-                <strong>Paid through Zelle.</strong>{" "}
-                {result.receiptReceived
-                  ? "We will send an email to your inbox when we have verified your payment."
-                  : "The studio will confirm your payment."}
+                <strong>{t.registration.zelle}</strong>{" "}
+                {result.receiptReceived ? t.registration.zelleVerify : t.registration.zelleConfirm}
               </p>
             )}
           </section>
@@ -72,7 +67,7 @@ export default function RegistrationPage() {
 
         <p className="summary__back">
           <a className="btn btn--ghost" href="/#classes">
-            Back to classes
+            {t.registration.back}
           </a>
         </p>
       </main>

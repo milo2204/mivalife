@@ -18,5 +18,7 @@ public record CategoryForm(
         @Size(max = 60) @Pattern(regexp = "^$|^[a-z0-9]+(-[a-z0-9]+)*$",
                 message = "use lowercase letters, digits and dashes, e.g. latin-urban") String slug,
         @NotBlank @Size(max = 100) String name,
-        @Min(0) @Max(9999) Integer sortOrder) {
+        @Min(0) @Max(9999) Integer sortOrder,
+        /* Spanish name for the website's Spanish page; empty = show the English name */
+        @Size(max = 100) String nameEs) {
 }

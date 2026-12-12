@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.miva.i18n.Lang;
+
 /**
  * The image of a Zelle receipt uploaded with a registration. It is never saved: it is only held in
  * memory to be emailed to the studio. Checked: a PNG, JPEG, WEBP or HEIC image (judged by its first
@@ -32,7 +34,8 @@ public record ReceiptFile(String contentType, String fileName, byte[] data) {
         try {
             return of(file.getBytes());
         } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The receipt couldn't be read. Please try again.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, Lang.t("The receipt couldn't be read. Please try again.",
+                    "No pudimos leer el recibo. Por favor inténtalo de nuevo."));
         }
     }
 
@@ -43,7 +46,8 @@ public record ReceiptFile(String contentType, String fileName, byte[] data) {
         String type = imageType(data);
         if (type == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The receipt must be an image (PNG, JPEG, WEBP or HEIC).");
+                    Lang.t("The receipt must be an image (PNG, JPEG, WEBP or HEIC).",
+                            "El recibo debe ser una imagen (PNG, JPEG, WEBP o HEIC)."));
         }
         // Our own name, so nothing the student's device called the file ends up in the email
         return new ReceiptFile(type, "zelle-receipt." + type.substring("image/".length()), data);
@@ -83,6 +87,7 @@ public record ReceiptFile(String contentType, String fileName, byte[] data) {
 
     private static ResponseStatusException tooBig() {
         return new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
-                "The receipt is too big. Please upload an image of at most 5 MB.");
+                Lang.t("The receipt is too big. Please upload an image of at most 5 MB.",
+                        "El recibo es demasiado grande. Por favor sube una imagen de máximo 5 MB."));
     }
 }

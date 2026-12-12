@@ -407,6 +407,71 @@ class AdminApiTest {
         assertThat(ana.get(5).getPaymentStatus()).isEqualTo(PaymentStatus.PENDING);
     }
 
+    @Test
+    void deletingOneClassOfABundleDeletesTheWholeBundle() {
+        DanceClassEntity bachata = danceClasses.findBySlugAndActiveTrue("bachata").orElseThrow();
+        bachata.setPrice(new BigDecimal("20.00"));
+        bachata.setPrice4Classes(new BigDecimal("16.00"));
+        danceClasses.flush();
+        openMonths.save(new RegistrationMonth(YearMonth.of(2027, 3), null));
+        List<ClassDate> dates = registrations.dates("bachata", "2027-03").dates();
+        // Free first class + a bundle of 4 + 1 at the regular price
+        registrations.register("bachata", new Registration(
+                dates.subList(0, 6).stream().map(d -> new ClassPick(d.scheduleId(), d.date())).toList(),
+                "Ana", "Lopez", "ana.delete@example.com", null, false, PaymentMethod.IN_PERSON));
+        Long anaId = studentRepository.findByEmailIgnoreCase("ana.delete@example.com").orElseThrow().getId();
+        List<Booking> ana = bookingRepository.findByStudentIdOrderByBookedAtDesc(anaId).stream()
+                .sorted(Comparator.comparing(b -> b.getSession().getStartsAt())).toList();
+
+        BookingsDeleted result = studentRegistrations.deleteBookings(anaId, List.of(ana.get(2).getId()),
+                "boss@example.com");
+
+        assertThat(result.bookings()).isEqualTo(4);
+        assertThat(result.student().bookings()).extracting(RegisteredStudent.Booking::id)
+                .containsExactlyInAnyOrder(ana.get(0).getId(), ana.get(5).getId());
+
+        // The last two lines: the student drops off the list, but the student record stays
+        BookingsDeleted rest = studentRegistrations.deleteBookings(anaId,
+                List.of(ana.get(0).getId(), ana.get(5).getId()), "boss@example.com");
+        assertThat(rest.student()).isNull();
+        assertThat(studentRegistrations.list()).noneMatch(s -> s.id() == anaId);
+        assertThat(studentRepository.findById(anaId)).isPresent();
+    }
+
+    @Test
+    void adminDeletesAStudentWithAllTheirRegistrations() throws Exception {
+        List<Booking> ana = anaBooksTwoDates();
+        Long anaId = ana.getFirst().getStudent().getId();
+        Long bookingId = ana.get(1).getId();
+
+        // Instructors and students can't; neither can another student's booking id
+        users.save(new AppUser("teach.del@example.com", passwordEncoder.encode(PASSWORD), "Tia", "Teacher",
+                roles.findByName(Role.INSTRUCTOR).orElseThrow()));
+        mvc.perform(delete("/api/admin/students/" + anaId).session(signIn("teach.del@example.com")).with(browserCsrf()))
+                .andExpect(status().isForbidden());
+        MockHttpSession session = signIn("boss@example.com");
+        mvc.perform(post("/api/admin/students/" + (anaId + 1000) + "/bookings/delete").session(session)
+                        .with(browserCsrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingIds\":[" + bookingId + "]}"))
+                .andExpect(status().isNotFound());
+
+        // One class line
+        mvc.perform(post("/api/admin/students/" + anaId + "/bookings/delete").session(session).with(browserCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"bookingIds\":[" + bookingId + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings").value(1))
+                .andExpect(jsonPath("$.student.bookings.length()").value(1));
+
+        // The whole student
+        mvc.perform(delete("/api/admin/students/" + anaId).session(session).with(browserCsrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookings").value(1));
+        assertThat(studentRepository.findByEmailIgnoreCase("ana.pay@example.com")).isEmpty();
+        assertThat(bookingRepository.findByStudentIdOrderByBookedAtDesc(anaId)).isEmpty();
+        mvc.perform(delete("/api/admin/students/" + anaId).session(session).with(browserCsrf()))
+                .andExpect(status().isNotFound());
+    }
+
     private RegisteredStudent.Booking[] bookingsOf(Long studentId) {
         return studentRegistrations.list().stream().filter(s -> s.id() == studentId).findFirst().orElseThrow()
                 .bookings().toArray(RegisteredStudent.Booking[]::new);

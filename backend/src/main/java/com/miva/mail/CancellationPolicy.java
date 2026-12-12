@@ -80,14 +80,15 @@ public final class CancellationPolicy {
     }
 
     private static String html() {
-        StringBuilder out = new StringBuilder("<div style=\"margin-top: 28px; padding-top: 14px; "
-                + "border-top: 1px solid #cccccc; font-size: 12px; line-height: 1.5; color: #555555;\">")
-                .append("<p style=\"margin: 0 0 8px; font-size: 13px;\"><strong>").append(escape(TITLE))
-                .append("</strong></p>");
+        // MIVA LIFE colours (EmailLayout): olive line and headings, gray small text
+        StringBuilder out = new StringBuilder("<div style=\"margin-top: 28px; padding-top: 16px; "
+                + "border-top: 2px solid #78831e; font-size: 12px; line-height: 1.5; color: #6b6b6b;\">")
+                .append("<p style=\"margin: 0 0 8px; font-family: 'Fraunces', Georgia, serif; font-size: 15px; "
+                        + "color: #252a16;\"><strong>").append(escape(TITLE)).append("</strong></p>");
         for (Section section : SECTIONS) {
             if (section.heading() != null) {
-                out.append("<p style=\"margin: 12px 0 4px;\"><strong>").append(escape(section.heading()))
-                        .append("</strong></p>");
+                out.append("<p style=\"margin: 12px 0 4px; color: #252a16;\"><strong>")
+                        .append(escape(section.heading())).append("</strong></p>");
             }
             for (Object part : section.parts()) {
                 if (part instanceof List<?> points) {

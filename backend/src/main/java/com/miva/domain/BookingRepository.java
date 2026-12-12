@@ -43,6 +43,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** A class's bookings with the given payment check, e.g. VERIFIED = paid (admin "Delete class"). */
     long countBySessionDanceClassIdAndPaymentStatus(Long danceClassId, PaymentStatus status);
 
+    /** Deletes every booking of a student (admin "Delete student"). Returns how many. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "DELETE FROM booking WHERE student_id = :studentId", nativeQuery = true)
+    int deleteAllOfStudent(@Param("studentId") Long studentId);
+
     /** Deletes every booking of every date of a class, cancelled ones included. Returns how many. */
     @Modifying
     @Query(value = "DELETE FROM booking WHERE session_id IN (SELECT id FROM class_session WHERE dance_class_id = :classId)",

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { getStudents, markPayment } from "./adminApi";
+import { deleteBookings, deleteStudent, getStudents, markPayment } from "./adminApi";
+import DeleteRegistrationModal from "./DeleteRegistrationModal";
 import type { PaymentStatus, RegisteredBooking, RegisteredStudent } from "./adminTypes";
 import { money, shortDay, shortInstant } from "./format";
 import PaymentConfirmModal, { type PaymentChange } from "./PaymentConfirmModal";
@@ -7,8 +8,15 @@ import PaymentConfirmModal, { type PaymentChange } from "./PaymentConfirmModal";
 interface StudentsPanelProps {
   /** the admin can mark payments Paid / Not paid (payments.verify) */
   canMarkPayments: boolean;
+  /** the admin can delete registrations and students (registrations.delete) */
+  canDelete: boolean;
   onError: (error: unknown) => string;
 }
+
+/** What the admin is about to delete: one class line (a class or a whole bundle), or the student. */
+type Deleting =
+  | { kind: "line"; student: RegisteredStudent; line: ClassLine }
+  | { kind: "student"; student: RegisteredStudent };
 
 type PaymentFilter = "ALL" | "IN_PERSON" | "ZELLE" | "FREE";
 
@@ -168,7 +176,7 @@ function lineBookingStatus(line: ClassLine): string {
 }
 
 /** Admins only: every student who registered, how they pay, and each date they booked. */
-export default function StudentsPanel({ canMarkPayments, onError }: StudentsPanelProps) {
+export default function StudentsPanel({ canMarkPayments, canDelete, onError }: StudentsPanelProps) {
   const [students, setStudents] = useState<RegisteredStudent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -182,6 +190,8 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
   const [busy, setBusy] = useState<string | null>(null);
   // Paid / Not paid change waiting for the admin to confirm it in the modal
   const [confirming, setConfirming] = useState<{ change: PaymentChange; line: ClassLine } | null>(null);
+  // Delete waiting for the admin to confirm it in the modal
+  const [deleting, setDeleting] = useState<Deleting | null>(null);
 
   useEffect(() => {
     getStudents()
@@ -269,6 +279,38 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
       setError(onError(e));
     } finally {
       setBusy(null);
+    }
+  }
+
+  /** The admin confirmed a delete in the modal. A failure is thrown, so the modal shows it. */
+  async function confirmDelete() {
+    if (!deleting) return;
+    const { student } = deleting;
+    try {
+      if (deleting.kind === "line") {
+        const { line } = deleting;
+        const result = await deleteBookings(student.id, line.bookings.map((b) => b.id));
+        setStudents(
+          (current) =>
+            current?.flatMap((s) => (s.id !== student.id ? [s] : result.student ? [result.student] : [])) ?? null,
+        );
+        setNotice(
+          (line.bundle
+            ? `Deleted ${student.name}'s ${line.first.className} 4-class bundle (${result.bookings} classes).`
+            : `Deleted ${student.name}'s ${line.first.className} class on ${shortDay(line.first.date)}.`) +
+            (result.student ? "" : ` ${student.name} has no classes left.`),
+        );
+      } else {
+        const result = await deleteStudent(student.id);
+        setStudents((current) => current?.filter((s) => s.id !== student.id) ?? null);
+        setNotice(
+          `Deleted ${student.name} and ${result.bookings} registration${result.bookings === 1 ? "" : "s"}.`,
+        );
+      }
+      setError(null);
+      setDeleting(null);
+    } catch (e) {
+      throw new Error(onError(e));
     }
   }
 
@@ -399,7 +441,7 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
                       <td className="num">{total === null ? "To be confirmed" : money(total)}</td>
                       <td>{shortInstant(s.lastBookedAt)}</td>
                       <td className={toPay.length === 0 ? "muted" : undefined}>{checkSummary(toPay)}</td>
-                      <td>
+                      <td className="students__actions">
                         <button
                           type="button"
                           className="btn btn--ghost btn--small"
@@ -408,6 +450,19 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
                         >
                           {open.has(s.id) ? "Hide classes" : "Show classes"}
                         </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--small btn--ghost-danger"
+                            aria-label={`Delete ${s.name} and all their registrations`}
+                            onClick={() => {
+                              setNotice(null);
+                              setDeleting({ kind: "student", student: s });
+                            }}
+                          >
+                            Delete
+                          </button>
+                        )}
                       </td>
                     </tr>
                     {open.has(s.id) && (
@@ -434,6 +489,11 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
                                 )}
                                 <th scope="col">Status</th>
                                 <th scope="col">Registered</th>
+                                {canDelete && (
+                                  <th scope="col">
+                                    <span className="visually-hidden">Delete</span>
+                                  </th>
+                                )}
                               </tr>
                             </thead>
                             <tbody>
@@ -525,6 +585,21 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
                                     )}
                                     <td>{lineBookingStatus(line)}</td>
                                     <td>{shortInstant(first.bookedAt)}</td>
+                                    {canDelete && (
+                                      <td>
+                                        <button
+                                          type="button"
+                                          className="slot-table__remove"
+                                          aria-label={`Delete ${label}`}
+                                          onClick={() => {
+                                            setNotice(null);
+                                            setDeleting({ kind: "line", student: s, line });
+                                          }}
+                                        >
+                                          Delete
+                                        </button>
+                                      </td>
+                                    )}
                                   </tr>
                                 );
                               })}
@@ -552,6 +627,47 @@ export default function StudentsPanel({ canMarkPayments, onError }: StudentsPane
           onConfirm={() => void confirmPayment()}
           onCancel={() => setConfirming(null)}
         />
+      )}
+      {deleting?.kind === "line" && (
+        <DeleteRegistrationModal
+          title={deleting.line.bundle ? "Delete this 4-class bundle?" : "Delete this class registration?"}
+          confirmLabel={deleting.line.bundle ? "Delete bundle" : "Delete registration"}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleting(null)}
+        >
+          <p>
+            <strong>{deleting.student.name}</strong> ({deleting.student.email}):{" "}
+            {deleting.line.first.className}
+            {deleting.line.bundle && " 4-class bundle, all its classes"}
+          </p>
+          <ul className="bundle-dates">
+            {deleting.line.bookings.map((b) => (
+              <li key={b.id}>
+                {shortDay(b.date)} · {b.time} · {priceText(b.price)}
+                {b.toPay && ` · ${PAYMENT_CHECK[b.paymentStatus]}`}
+              </li>
+            ))}
+          </ul>
+          <p className="muted">Their spot{deleting.line.bookings.length === 1 ? "" : "s"} opens up for other students.</p>
+        </DeleteRegistrationModal>
+      )}
+      {deleting?.kind === "student" && (
+        <DeleteRegistrationModal
+          title={`Delete ${deleting.student.name}?`}
+          confirmLabel="Delete student"
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleting(null)}
+        >
+          <p>
+            This deletes <strong>{deleting.student.name}</strong> ({deleting.student.email}
+            {deleting.student.phone ? `, ${deleting.student.phone}` : ""}) and{" "}
+            <strong>
+              all {deleting.student.bookings.length} of their registration
+              {deleting.student.bookings.length === 1 ? "" : "s"}
+            </strong>
+            , paid ones included. Their spots open up for other students.
+          </p>
+        </DeleteRegistrationModal>
       )}
     </section>
   );

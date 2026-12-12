@@ -1,28 +1,21 @@
 import { groupCosts, money, totalText } from "../pricing";
+import { longDate, shortDate } from "../components/calendarDates";
+import { useLang } from "../i18n";
 import type { BookedDate } from "../types";
 
-/** "2026-12-08" -> "Tuesday, December 8" */
-function longDate(date: string): string {
-  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-}
-
-/** "2026-12-08" -> "Tue, Dec 8" */
-function shortDate(date: string): string {
-  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-}
+// In the page's language (the payment and registration pages follow the EN | ES choice).
 
 /** One date and its price on the right-hand side; withClass: start with the class name. */
 function CostLine({ d, withClass = false }: { d: BookedDate; withClass?: boolean }) {
+  const { t } = useLang();
   return (
     <li className="cost-line">
       <span>
         {withClass && <strong>{d.className} · </strong>}
-        {shortDate(d.date)} · {d.time}
+        {shortDate(d.date, t.locale)} · {d.time}
       </span>
       <span className="cost-line__price">
-        {d.rate === "FREE_FIRST_CLASS" ? "Free" : d.price === null ? "To be confirmed" : money(d.price)}
+        {d.rate === "FREE_FIRST_CLASS" ? t.summary.free : d.price === null ? t.summary.toConfirm : money(d.price)}
       </span>
     </li>
   );
@@ -40,6 +33,7 @@ interface SummaryColumnsProps {
  * bundle with its subtotal; every other date is listed plainly (class, date, price). Total at the bottom.
  */
 export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
+  const { t } = useLang();
   const costs = groupCosts(dates);
   const singles = dates.filter((d) => d.bundle === null);
 
@@ -47,21 +41,19 @@ export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
     <div className="summary__columns">
       {/* Left: the classes */}
       <section className="summary__panel" aria-labelledby="summary-classes">
-        <h2 id="summary-classes">Your classes</h2>
+        <h2 id="summary-classes">{t.summary.classes}</h2>
         {costs.map(({ className }) => {
           const classDates = dates.filter((d) => d.className === className);
           return (
             <div key={className} className="summary__class">
               <h3>
                 {className}{" "}
-                <span className="muted">
-                  ({classDates.length} {classDates.length === 1 ? "class" : "classes"})
-                </span>
+                <span className="muted">{t.summary.count(classDates.length)}</span>
               </h3>
               <ul className="summary__dates">
                 {classDates.map((d) => (
                   <li key={d.startsAt}>
-                    {longDate(d.date)} at {d.time}
+                    {longDate(d.date, t.locale)} {t.summary.at} {d.time}
                   </li>
                 ))}
               </ul>
@@ -72,14 +64,14 @@ export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
 
       {/* Right: the cost, bundles of 4 with a subtotal, the total at the bottom */}
       <section className="summary__panel summary__panel--cost" aria-labelledby="summary-cost">
-        <h2 id="summary-cost">Cost</h2>
+        <h2 id="summary-cost">{t.summary.cost}</h2>
         <div className="summary__costs">
           {/* Only full groups of 4 dates of one class are bundled */}
           {costs.flatMap((c) =>
             c.bundles.map((b) => (
               <div key={`${c.className}-${b.number}`} className="bundle">
                 <p className="bundle__title">
-                  {c.className} · 4-class bundle{c.bundles.length > 1 ? ` ${b.number}` : ""}
+                  {c.className} · {t.summary.bundle(c.bundles.length > 1 ? b.number : null)}
                 </p>
                 <ul className="cost-lines">
                   {b.dates.map((d) => (
@@ -87,8 +79,8 @@ export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
                   ))}
                 </ul>
                 <p className="bundle__subtotal">
-                  <span>Subtotal</span>
-                  <strong>{b.subtotal === null ? "To be confirmed" : money(b.subtotal)}</strong>
+                  <span>{t.summary.subtotal}</span>
+                  <strong>{b.subtotal === null ? t.summary.toConfirm : money(b.subtotal)}</strong>
                 </p>
               </div>
             )),
@@ -103,11 +95,11 @@ export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
           )}
         </div>
         <p className="summary__total">
-          <span>Total</span>
-          <strong>{totalText(total)}</strong>
+          <span>{t.summary.total}</span>
+          <strong>{totalText(total, t.price)}</strong>
         </p>
         {dates.some((d) => d.rate === "FREE_FIRST_CLASS") && (
-          <p className="muted summary__note">Your first class of each class is free.</p>
+          <p className="muted summary__note">{t.summary.freeNote}</p>
         )}
       </section>
     </div>

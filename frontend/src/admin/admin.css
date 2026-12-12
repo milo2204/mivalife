@@ -294,6 +294,27 @@ body {
   font-weight: 600;
 }
 
+/* Spanish text of a class: its own group in the class form */
+.admin-spanish {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px dashed var(--olive);
+  border-radius: 10px;
+}
+.admin-spanish legend {
+  padding: 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .admin-spanish {
+    grid-template-columns: 1fr;
+  }
+}
+
 .admin-check {
   flex-direction: row !important;
   align-items: center;
@@ -545,6 +566,14 @@ body {
 .payment-confirm__email--pending {
   border-left-color: var(--gray);
   background: rgba(128, 128, 128, 0.1);
+}
+
+/* Registered students: Show classes + Delete side by side */
+.students__actions {
+  white-space: nowrap;
+}
+.students__actions .btn + .btn {
+  margin-left: 6px;
 }
 
 /* Categories page */

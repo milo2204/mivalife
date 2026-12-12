@@ -22,6 +22,10 @@ public class ClassCategory {
     @Column(nullable = false, length = 100)
     private String name;
 
+    /** Spanish name for the website's Spanish page; null = show the English name. */
+    @Column(name = "name_es", length = 100)
+    private String nameEs;
+
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
@@ -38,6 +42,9 @@ public class ClassCategory {
     public String getSlug() { return slug; }
     public String getName() { return name; }
     public int getSortOrder() { return sortOrder; }
+
+    public String getNameEs() { return nameEs; }
+    public void setNameEs(String nameEs) { this.nameEs = nameEs == null || nameEs.isBlank() ? null : nameEs.trim(); }
 
     public void setName(String name) { this.name = name; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }

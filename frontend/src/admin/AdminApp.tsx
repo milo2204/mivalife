@@ -129,7 +129,11 @@ export default function AdminApp() {
 
       <main className="admin-main">
         {shown === "categories" && <CategoriesPanel onError={onError} />}
-        {shown === "students" && <StudentsPanel canMarkPayments={can(PERMISSIONS.payments)} onError={onError} />}
+        {shown === "students" && <StudentsPanel
+            canMarkPayments={can(PERMISSIONS.payments)}
+            canDelete={can(PERMISSIONS.deleteRegistrations)}
+            onError={onError}
+          />}
         {shown === "studio" && !canManageClasses && !canManageMonths && (
           <p className="notice notice--error">
             Your account ({user.role}) can't manage the studio. Ask an admin to change your role.

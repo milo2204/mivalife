@@ -16,6 +16,8 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import com.miva.domain.PaymentStatus;
+import com.miva.mail.EmailLayout;
+import com.miva.mail.MailParts;
 
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
@@ -49,10 +51,14 @@ class PaymentCheckMailerTest {
         assertThat(((InternetAddress) mail.getAllRecipients()[0]).getAddress()).isEqualTo("ana@example.com");
         assertThat(((InternetAddress) mail.getReplyTo()[0]).getAddress()).isEqualTo("info@miva-life.com");
         assertThat(mail.getSubject()).isEqualTo("MIVA LIFE: we verified your payment");
-        assertThat((String) mail.getContent()).contains("Hi Ana,", "the studio verified your payment of $45.00",
+        assertThat(MailParts.plain(mail)).contains("Hi Ana,", "the studio verified your payment of $45.00",
                 "Bachata - Fri, Mar 5 - 7:30 PM   $20.00", "Ballet - Tue, Mar 9 - 6:00 PM   $25.00", "TOTAL   $45.00")
                 .doesNotContain("could not verify")
                 .endsWith(com.miva.mail.CancellationPolicy.TEXT);
+        // The MIVA LIFE look, with the same information
+        assertThat(MailParts.html(mail)).contains("background: " + EmailLayout.OLIVE_DARK, "Your payment is verified",
+                "the studio verified your payment of <strong>$45.00</strong>", "Bachata - Fri, Mar 5 - 7:30 PM",
+                com.miva.mail.CancellationPolicy.HTML);
     }
 
     @Test
@@ -60,7 +66,9 @@ class PaymentCheckMailerTest {
         MimeMessage mail = mailer.message(sender, "Ana", "ana@example.com", PaymentStatus.NOT_VERIFIED, dates);
 
         assertThat(mail.getSubject()).isEqualTo("MIVA LIFE: we could not verify your payment");
-        assertThat((String) mail.getContent()).contains("We could not verify your payment",
+        assertThat(MailParts.html(mail)).contains("We could not verify your payment", "not confirmed yet",
+                "Please pay <strong>$45.00</strong>", "MIVALIFE");
+        assertThat(MailParts.plain(mail)).contains("We could not verify your payment",
                 "Please pay $45.00 before your first class", "at the studio", "Zelle to MIVA LIFE LLC (identifier MIVALIFE)",
                 "If you already paid, reply to this email with your receipt", "Bachata - Fri, Mar 5 - 7:30 PM");
     }

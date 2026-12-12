@@ -4,6 +4,7 @@ import type {
   AdminCategory,
   AdminClass,
   AdminOptions,
+  BookingsDeleted,
   CategoryForm,
   ClassForm,
   ClassUsage,
@@ -87,6 +88,13 @@ export const openMonth = (month: string) =>
   call<MonthStatus[]>(`/api/admin/registration-months/${encodeURIComponent(month)}`, "POST");
 export const closeMonth = (month: string) =>
   call<MonthStatus[]>(`/api/admin/registration-months/${encodeURIComponent(month)}`, "DELETE");
+
+/** Deletes one class line of a student (a bundle's classes all go). No email is sent. */
+export const deleteBookings = (studentId: number, bookingIds: number[]) =>
+  call<BookingsDeleted>(`/api/admin/students/${studentId}/bookings/delete`, "POST", { bookingIds });
+/** Deletes a student with all their registrations. No email is sent. */
+export const deleteStudent = (studentId: number) =>
+  call<BookingsDeleted>(`/api/admin/students/${studentId}`, "DELETE");
 
 /** Everyone who registered, with their dates and how they pay (admins only) */
 export const getStudents = () => call<RegisteredStudent[]>("/api/admin/students");

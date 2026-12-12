@@ -13,11 +13,14 @@ import java.util.List;
  * @param price4Classes cost of each class when the student takes 4 classes, in US dollars, e.g. 16.00
  *                      (4 classes = 4 x this); null = not set yet
  * @param active false = hidden from the website and not bookable
+ * @param nameEs        Spanish name for the website's Spanish page; null = the English one is shown
+ * @param descriptionEs Spanish description; null = the English one
+ * @param levelEs       Spanish level; null = the English one
  */
 public record AdminClass(long id, String slug, String name, long categoryId, String categoryName,
                          String description, String level, int durationMin, int defaultCapacity,
                          BigDecimal price, BigDecimal price4Classes, boolean active, int sortOrder,
-                         List<Slot> schedules) {
+                         List<Slot> schedules, String nameEs, String descriptionEs, String levelEs) {
 
     /**
      * One weekly time.

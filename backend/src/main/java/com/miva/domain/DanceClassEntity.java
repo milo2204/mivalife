@@ -45,6 +45,16 @@ public class DanceClassEntity {
     @Column(nullable = false, length = 60)
     private String level;
 
+    // Spanish versions for the website's Spanish page (null = show the English text). See com.miva.i18n.Lang.
+    @Column(name = "name_es", length = 100)
+    private String nameEs;
+
+    @Column(name = "description_es", length = 1000)
+    private String descriptionEs;
+
+    @Column(name = "level_es", length = 60)
+    private String levelEs;
+
     @Column(name = "duration_min", nullable = false)
     private int durationMin;
 
@@ -99,6 +109,17 @@ public class DanceClassEntity {
     public int getSortOrder() { return sortOrder; }
     public Instant getCreatedAt() { return createdAt; }
     public List<ClassSchedule> getSchedules() { return schedules; }
+
+    public String getNameEs() { return nameEs; }
+    public String getDescriptionEs() { return descriptionEs; }
+    public String getLevelEs() { return levelEs; }
+    public void setNameEs(String nameEs) { this.nameEs = blankToNull(nameEs); }
+    public void setDescriptionEs(String descriptionEs) { this.descriptionEs = blankToNull(descriptionEs); }
+    public void setLevelEs(String levelEs) { this.levelEs = blankToNull(levelEs); }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
 
     public void setName(String name) { this.name = name; }
     public void setCategory(ClassCategory category) { this.category = category; }

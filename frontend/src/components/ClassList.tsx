@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 import type { DanceClass, LoadStatus } from "../types";
+import { useLang } from "../i18n";
 import ClassCard from "./ClassCard";
 import RegisterModal from "./RegisterModal";
 import RescheduleModal from "./RescheduleModal";
 
-const ALL = "All";
+/** The "All" filter (its label is translated; this key isn't a category name) */
+const ALL = "";
 
 interface ClassListProps {
   classes: DanceClass[];
@@ -12,6 +14,7 @@ interface ClassListProps {
 }
 
 export default function ClassList({ classes, status }: ClassListProps) {
+  const { t } = useLang();
   const [filter, setFilter] = useState<string>(ALL);
   // "Register Mixed Classes": one calendar with every class
   const [registeringMixed, setRegisteringMixed] = useState(false);
@@ -19,49 +22,48 @@ export default function ClassList({ classes, status }: ClassListProps) {
   const [rescheduling, setRescheduling] = useState(false);
 
   const categories = useMemo(() => [ALL, ...new Set(classes.map((c) => c.category))], [classes]);
-  const visible = filter === ALL ? classes : classes.filter((c) => c.category === filter);
+  // A category from the other language (after switching) shows all classes
+  const visible =
+    filter === ALL || !categories.includes(filter) ? classes : classes.filter((c) => c.category === filter);
+  const active = categories.includes(filter) ? filter : ALL;
 
   return (
     <section className="section" id="classes">
       <div className="container">
         <div className="section__head">
           <div className="section__title">
-            <h2>Classes</h2>
+            <h2>{t.classes.title}</h2>
             {status === "ready" && classes.length > 0 && (
               <div className="section__actions">
                 <button type="button" className="btn btn--small" onClick={() => setRegisteringMixed(true)}>
-                  Register Classes
+                  {t.classes.register}
                 </button>
                 <button type="button" className="btn btn--small btn--outline-light" onClick={() => setRescheduling(true)}>
-                  Reschedule Classes
+                  {t.classes.reschedule}
                 </button>
               </div>
             )}
           </div>
           {status === "ready" && (
-            <div className="filters" role="tablist" aria-label="Filter classes">
+            <div className="filters" role="tablist" aria-label={t.classes.filter}>
               {categories.map((category) => (
                 <button
-                  key={category}
+                  key={category || "all"}
                   type="button"
                   role="tab"
-                  aria-selected={filter === category}
-                  className={filter === category ? "chip chip--active" : "chip"}
+                  aria-selected={active === category}
+                  className={active === category ? "chip chip--active" : "chip"}
                   onClick={() => setFilter(category)}
                 >
-                  {category}
+                  {category === ALL ? t.classes.all : category}
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        {status === "loading" && <p className="muted">Loading classes…</p>}
-        {status === "error" && (
-          <p className="notice notice--error">
-            We couldn't load the class list right now. Please refresh the page in a minute.
-          </p>
-        )}
+        {status === "loading" && <p className="muted">{t.classes.loading}</p>}
+        {status === "error" && <p className="notice notice--error">{t.classes.loadError}</p>}
 
         <div className="grid">
           {visible.map((c) => (

@@ -1,7 +1,7 @@
 // Date helpers shared by the Register and Reschedule calendars. Dates are "YYYY-MM-DD" strings in the
 // studio's time zone, months are "YYYY-MM".
 
-export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// Weekday names and the "spots left" wording are in i18n.tsx (calendar), in English and Spanish.
 
 /** "2026-12" or "2026-12-08" -> [2026, 12, 8] (day 1 when missing) */
 export function parts(value: string): [number, number, number] {
@@ -9,10 +9,11 @@ export function parts(value: string): [number, number, number] {
   return [year, month, day];
 }
 
-/** "2026-12" -> "December 2026" */
-export function monthLabel(month: string): string {
+/** "2026-12" -> "December 2026" ("Diciembre de 2026" with locale "es-US") */
+export function monthLabel(month: string, locale = "en-US"): string {
   const [year, m] = parts(month);
-  return new Date(year, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const label = new Date(year, m - 1, 1).toLocaleDateString(locale, { month: "long", year: "numeric" });
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }
 
 /** "2026-12" + 1 -> "2027-01" */
@@ -22,16 +23,18 @@ export function addMonths(month: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-/** "2026-12-08" -> "Tuesday, December 8" */
-export function longDate(date: string): string {
+/** "2026-12-08" -> "Tuesday, December 8" ("martes, 8 de diciembre" with locale "es-US") */
+export function longDate(date: string, locale = "en-US"): string {
   const [year, m, day] = parts(date);
-  return new Date(year, m - 1, day).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  return new Date(year, m - 1, day).toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" });
 }
 
-/** "2026-12-08" -> "Tue, Dec 8" */
-export function shortDate(date: string): string {
+/** "2026-12-08" -> "Tue, Dec 8" ("mar, 8 dic" with locale "es-US") */
+export function shortDate(date: string, locale = "en-US"): string {
   const [year, m, day] = parts(date);
-  return new Date(year, m - 1, day).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return new Date(year, m - 1, day)
+    .toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" })
+    .replace(/\./g, "");
 }
 
 /** Day cells for a month grid: leading blanks (null) so the 1st lands on its weekday, then "YYYY-MM-DD". */
@@ -44,9 +47,4 @@ export function monthCells(month: string): (string | null)[] {
     cells.push(`${month}-${String(day).padStart(2, "0")}`);
   }
   return cells;
-}
-
-export function spotsText(spotsLeft: number): string {
-  if (spotsLeft === 0) return "Full";
-  return spotsLeft === 1 ? "1 spot left" : `${spotsLeft} spots left`;
 }

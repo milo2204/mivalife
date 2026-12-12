@@ -22,6 +22,9 @@ export default function ClassEditor({ initial, options, onSave, onCancel }: Clas
     price: initial?.price ?? null,
     price4Classes: initial?.price4Classes ?? null,
     active: initial?.active ?? true,
+    nameEs: initial?.nameEs ?? "",
+    descriptionEs: initial?.descriptionEs ?? "",
+    levelEs: initial?.levelEs ?? "",
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,6 +157,42 @@ export default function ClassEditor({ initial, options, onSave, onCancel }: Clas
           rows={3}
         />
       </label>
+      <fieldset className="form__full admin-spanish">
+        <legend>
+          Spanish <span className="muted">(optional: shown when visitors switch the website to Español; empty = the
+          English text above)</span>
+        </legend>
+        <label>
+          Name in Spanish
+          <input
+            value={form.nameEs}
+            onChange={(e) => set("nameEs", e.target.value)}
+            maxLength={100}
+            placeholder={form.name || "e.g. Bachata"}
+            lang="es"
+          />
+        </label>
+        <label>
+          Level in Spanish
+          <input
+            value={form.levelEs}
+            onChange={(e) => set("levelEs", e.target.value)}
+            maxLength={60}
+            placeholder="e.g. Todos los niveles"
+            lang="es"
+          />
+        </label>
+        <label className="form__full">
+          Description in Spanish
+          <textarea
+            value={form.descriptionEs}
+            onChange={(e) => set("descriptionEs", e.target.value)}
+            maxLength={1000}
+            rows={3}
+            lang="es"
+          />
+        </label>
+      </fieldset>
       <label className="form__full admin-check">
         <input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} />
         Show on the website and allow registration

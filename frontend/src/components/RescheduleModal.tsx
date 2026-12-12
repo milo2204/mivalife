@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { ApiError, findMyClasses, getClassDates, rescheduleClass } from "../api";
 import type { ClassDate, ClassMonth, ScheduledClass, StudentClasses } from "../types";
-import { WEEKDAYS, addMonths, longDate, monthCells, monthLabel, shortDate, spotsText } from "./calendarDates";
+import { addMonths, longDate, monthCells, monthLabel, shortDate } from "./calendarDates";
+import { useLang } from "../i18n";
 
 interface RescheduleModalProps {
   onClose: () => void;
@@ -10,9 +11,9 @@ interface RescheduleModalProps {
 
 type MonthState = { kind: "loading" } | { kind: "ready"; data: ClassMonth } | { kind: "error"; message: string };
 
-function messageOf(error: unknown): string {
+function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError || error instanceof Error) return error.message;
-  return "Something went wrong. Please try again.";
+  return fallback;
 }
 
 /**
@@ -20,6 +21,8 @@ function messageOf(error: unknown): string {
  * one to another date of the same class: up to 30 days after registering, and up to 1 hour before it starts.
  */
 export default function RescheduleModal({ onClose }: RescheduleModalProps) {
+  const { t: text } = useLang();
+  const locale = text.locale;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   // The email or name the classes were found with (sent again when moving one)
@@ -54,7 +57,7 @@ export default function RescheduleModal({ onClose }: RescheduleModalProps) {
       setStudent(await findMyClasses(wanted));
       setFoundWith(wanted);
     } catch (error) {
-      setSearchError(messageOf(error));
+      setSearchError(messageOf(error, text.reschedule.tryAgain));
     } finally {
       setSearching(false);
     }
@@ -86,10 +89,10 @@ export default function RescheduleModal({ onClose }: RescheduleModalProps) {
       <div className="modal__panel">
         <header className="modal__head">
           <div>
-            <p className="card__category">Your classes</p>
-            <h3 id="reschedule-title">{editing ? `Change your ${editing.className} class` : "Reschedule a class"}</h3>
+            <p className="card__category">{text.reschedule.eyebrow}</p>
+            <h3 id="reschedule-title">{editing ? text.reschedule.changeTitle(editing.className) : text.reschedule.title}</h3>
           </div>
-          <button type="button" className="modal__close" onClick={onClose} aria-label="Close">
+          <button type="button" className="modal__close" onClick={onClose} aria-label={text.reschedule.close}>
             ×
           </button>
         </header>
@@ -108,19 +111,19 @@ export default function RescheduleModal({ onClose }: RescheduleModalProps) {
         ) : (
           <>
             <form className="reschedule__search" onSubmit={search}>
-              <label htmlFor="reschedule-query">Enter the email you registered with, or your first and last name</label>
+              <label htmlFor="reschedule-query">{text.reschedule.searchLabel}</label>
               <div className="reschedule__search-row">
                 <input
                   id="reschedule-query"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="you@example.com or Ana Lopez"
+                  placeholder={text.reschedule.placeholder}
                   maxLength={200}
                   autoComplete="email"
                   required
                 />
                 <button type="submit" className="btn btn--small" disabled={searching}>
-                  {searching ? "Searching…" : "Find my classes"}
+                  {searching ? text.reschedule.searching : text.reschedule.find}
                 </button>
               </div>
             </form>
@@ -140,8 +143,8 @@ export default function RescheduleModal({ onClose }: RescheduleModalProps) {
               <div className="reschedule__list">
                 <p className="times__label">
                   {student.classes.length === 0
-                    ? `Hi ${student.firstName}, you have no upcoming classes to change.`
-                    : `Hi ${student.firstName}, here are your upcoming classes:`}
+                    ? text.reschedule.none(student.firstName)
+                    : text.reschedule.list(student.firstName)}
                 </p>
                 <ul className="booked">
                   {student.classes.map((c) => (
@@ -150,11 +153,11 @@ export default function RescheduleModal({ onClose }: RescheduleModalProps) {
                         <span>
                           <strong>{c.className}</strong>
                           <span className="booked__when">
-                            {shortDate(c.date)} · {c.time}
+                            {shortDate(c.date, locale)} · {c.time}
                           </span>
                         </span>
                         <button type="button" className="btn btn--ghost btn--small" onClick={() => edit(c)}>
-                          Edit
+                          {text.reschedule.edit}
                         </button>
                       </div>
                       {lineError?.bookingId === c.bookingId && (
@@ -166,10 +169,7 @@ export default function RescheduleModal({ onClose }: RescheduleModalProps) {
                   ))}
                 </ul>
                 {student.classes.length > 0 && (
-                  <p className="muted reschedule__rules">
-                    Classes can be moved to a date up to 30 days after you registered, and changed up to 1 hour
-                    before they start.
-                  </p>
+                  <p className="muted reschedule__rules">{text.reschedule.rules}</p>
                 )}
               </div>
             )}
@@ -190,6 +190,8 @@ interface ChangeDateProps {
 
 /** The class's calendar, limited to dates up to booked.lastDate; pick one and move the class there. */
 function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
+  const { t: text } = useLang();
+  const locale = text.locale;
   const [month, setMonth] = useState<string | undefined>(undefined);
   const [monthState, setMonthState] = useState<MonthState>({ kind: "loading" });
   const [focusedDate, setFocusedDate] = useState<string | null>(null);
@@ -208,11 +210,13 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
         if (month === undefined) setMonth(data.month);
       })
       .catch((e: unknown) => {
-        if (!cancelled) setMonthState({ kind: "error", message: messageOf(e) });
+        if (!cancelled) setMonthState({ kind: "error", message: messageOf(e, text.reschedule.tryAgain) });
       });
     return () => {
       cancelled = true;
     };
+    // text: only for the fallback message; a language switch doesn't need a reload
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booked.classId, month]);
 
   const data = monthState.kind === "ready" ? monthState.data : null;
@@ -257,12 +261,17 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
         date: picked.date,
       });
       onMoved(
-        `Done! Your ${result.className} class moved from ${shortDate(result.fromDate)} at ${result.fromTime} to ` +
-          `${longDate(result.toDate)} at ${result.toTime}. We've emailed you the new date.`,
+        text.reschedule.done(
+          booked.className,
+          shortDate(result.fromDate, locale),
+          result.fromTime,
+          longDate(result.toDate, locale),
+          result.toTime,
+        ),
         result.student,
       );
     } catch (e) {
-      setError(messageOf(e));
+      setError(messageOf(e, text.reschedule.tryAgain));
     } finally {
       setSaving(false);
     }
@@ -271,8 +280,8 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
   return (
     <>
       <p className="reschedule__current">
-        Now: <strong>{longDate(booked.date)}</strong> at <strong>{booked.time}</strong>. Pick a new date up to{" "}
-        <strong>{longDate(booked.lastDate)}</strong>.
+        {text.reschedule.nowLabel} <strong>{longDate(booked.date, locale)}</strong> {text.calendar.at}{" "}
+        <strong>{booked.time}</strong>. {text.reschedule.pickUpTo} <strong>{longDate(booked.lastDate, locale)}</strong>.
       </p>
 
       <div className="calendar">
@@ -282,19 +291,19 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
             className="calendar__arrow"
             onClick={() => changeMonth(-1)}
             disabled={!data || !shownMonth || shownMonth <= data.firstMonth}
-            aria-label="Previous month"
+            aria-label={text.calendar.previous}
           >
             ‹
           </button>
           <p className="calendar__month" aria-live="polite">
-            {shownMonth ? monthLabel(shownMonth) : "Loading…"}
+            {shownMonth ? monthLabel(shownMonth, locale) : text.calendar.loading}
           </p>
           <button
             type="button"
             className="calendar__arrow"
             onClick={() => changeMonth(1)}
             disabled={!data || !shownMonth || shownMonth >= maxMonth}
-            aria-label="Next month"
+            aria-label={text.calendar.next}
           >
             ›
           </button>
@@ -304,7 +313,7 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
           <p className="notice notice--error">{monthState.message}</p>
         ) : (
           <div className="calendar__grid" role="grid" aria-busy={monthState.kind === "loading"}>
-            {WEEKDAYS.map((w) => (
+            {text.calendar.weekdays.map((w) => (
               <span key={w} className="calendar__weekday" role="columnheader">
                 {w}
               </span>
@@ -320,7 +329,7 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
                     <span
                       key={date}
                       className={`calendar__day calendar__day--off${current ? " calendar__day--current" : ""}`}
-                      title={current ? "Your class now" : undefined}
+                      title={current ? text.reschedule.yourClassNow : undefined}
                     >
                       {day}
                     </span>
@@ -339,7 +348,7 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
                     className={classes.join(" ")}
                     onClick={() => clickDay(date)}
                     aria-pressed={isPicked}
-                    aria-label={`${longDate(date)}${full ? ", full" : ""}`}
+                    aria-label={`${longDate(date, locale)}${full ? text.calendar.dayFull : ""}`}
                   >
                     {day}
                   </button>
@@ -349,18 +358,16 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
         )}
 
         {data && !data.open && (
-          <p className="muted calendar__empty">
-            Registration for {monthLabel(data.month)} isn't open yet. Please check back soon.
-          </p>
+          <p className="muted calendar__empty">{text.calendar.notOpen(monthLabel(data.month, locale))}</p>
         )}
         {data && data.open && byDate.size === 0 && (
-          <p className="muted calendar__empty">No other dates available this month.</p>
+          <p className="muted calendar__empty">{text.reschedule.noOtherDates}</p>
         )}
       </div>
 
       {focusedDate && timesOnFocusedDate.length > 0 && (
         <div className="times">
-          <p className="times__label">{longDate(focusedDate)}: pick a time</p>
+          <p className="times__label">{text.reschedule.pickTime(longDate(focusedDate, locale))}</p>
           <div className="times__list">
             {timesOnFocusedDate.map((t) => {
               const isPicked = picked?.scheduleId === t.scheduleId && picked.date === t.date;
@@ -374,7 +381,7 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
                   aria-pressed={isPicked}
                 >
                   <strong>{t.time}</strong>
-                  <span>{spotsText(t.spotsLeft)}</span>
+                  <span>{t.spotsLeft === 0 ? text.calendar.full : text.calendar.spotsLeft(t.spotsLeft)}</span>
                 </button>
               );
             })}
@@ -390,14 +397,14 @@ function ChangeDate({ booked, query, onBack, onMoved }: ChangeDateProps) {
 
       <div className="modal__actions">
         <button type="button" className="btn btn--ghost" onClick={onBack} disabled={saving}>
-          Back
+          {text.reschedule.back}
         </button>
         <button type="button" className="btn" onClick={() => void move()} disabled={!picked || saving}>
           {saving
-            ? "Changing…"
+            ? text.reschedule.changing
             : picked
-              ? `Move to ${shortDate(picked.date)} · ${picked.time}`
-              : "Pick a new date"}
+              ? text.reschedule.moveTo(`${shortDate(picked.date, locale)} · ${picked.time}`)
+              : text.reschedule.pickNew}
         </button>
       </div>
     </>

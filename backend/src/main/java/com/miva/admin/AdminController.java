@@ -44,6 +44,8 @@ import jakarta.validation.Valid;
  *   DELETE /api/admin/registration-months/{2027-01}  close a month                registration_months.manage
  *   GET    /api/admin/students                       registered students and their classes  registrations.view
  *   POST   /api/admin/students/{id}/payment          mark paid / not paid, emails the student  payments.verify
+ *   POST   /api/admin/students/{id}/bookings/delete  delete a class line (whole bundle)  registrations.delete
+ *   DELETE /api/admin/students/{id}                  delete a student and all their bookings  registrations.delete
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -55,6 +57,7 @@ public class AdminController {
     private static final String REGISTRATIONS = "hasAuthority('registrations.view')";
 
     private static final String PAYMENTS = "hasAuthority('payments.verify')";
+    private static final String DELETE_REGISTRATIONS = "hasAuthority('registrations.delete')";
 
     private final StudioAdmin admin;
     private final StudentRegistrations students;
@@ -89,6 +92,21 @@ public class AdminController {
             paymentMailer.paymentChecked(check.name(), check.email(), form.status(), check.dates());
         }
         return new PaymentResult(check.student(), emailing);
+    }
+
+    /** Deletes one class line of a student (a bundle's classes all go). No email. */
+    @PostMapping("/students/{id}/bookings/delete")
+    @PreAuthorize(DELETE_REGISTRATIONS)
+    public BookingsDeleted deleteBookings(@PathVariable long id, @Valid @RequestBody DeleteBookingsForm form,
+                                          @AuthenticationPrincipal StudioUser user) {
+        return students.deleteBookings(id, form.bookingIds(), user.getUsername());
+    }
+
+    /** Deletes a student with all their registrations. No email. */
+    @DeleteMapping("/students/{id}")
+    @PreAuthorize(DELETE_REGISTRATIONS)
+    public BookingsDeleted deleteStudent(@PathVariable long id, @AuthenticationPrincipal StudioUser user) {
+        return students.deleteStudent(id, user.getUsername());
     }
 
     @GetMapping("/classes")
