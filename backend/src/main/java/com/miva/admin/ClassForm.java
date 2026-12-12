@@ -35,5 +35,9 @@ public record ClassForm(
         @Digits(integer = 6, fraction = 2, message = "use dollars and cents, e.g. 18.00") BigDecimal price,
         @DecimalMin(value = "0.00", message = "can't be negative")
         @Digits(integer = 6, fraction = 2, message = "use dollars and cents, e.g. 16.00") BigDecimal price4Classes,
-        boolean active) {
+        boolean active,
+        // Spanish text for the website's Spanish page; empty = show the English text
+        @Size(max = 100) String nameEs,
+        @Size(max = 1000) String descriptionEs,
+        @Size(max = 60) String levelEs) {
 }

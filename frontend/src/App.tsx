@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getClasses } from "./api";
 import type { DanceClass, LoadStatus } from "./types";
+import { useLang } from "./i18n";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
 import ClassList from "./components/ClassList";
@@ -10,6 +11,8 @@ import Footer from "./components/Footer";
 export default function App() {
   const [classes, setClasses] = useState<DanceClass[]>([]);
   const [status, setStatus] = useState<LoadStatus>("loading");
+  // The class text comes from the server in the chosen language: load it again when it changes
+  const { lang } = useLang();
 
   useEffect(() => {
     let cancelled = false;
@@ -27,7 +30,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lang]);
 
   return (
     <>

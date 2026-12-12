@@ -5,16 +5,31 @@ export function money(amount: number): string {
   return amount.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
+/** The words around prices; the main page passes its Spanish ones (i18n.tsx, price). */
+export interface PriceWords {
+  free: string;
+  toConfirm: string;
+  fourRate: (amount: string) => string;
+  totalToConfirm: string;
+}
+
+const ENGLISH: PriceWords = {
+  free: "Free · first class",
+  toConfirm: "Price to be confirmed",
+  fourRate: (amount) => `${amount} · 4-class rate`,
+  totalToConfirm: "To be confirmed at the studio",
+};
+
 /** "$16.00 · 4-class rate", "Free · first class", "Price to be confirmed" */
-export function priceText(d: BookedDate): string {
-  if (d.rate === "FREE_FIRST_CLASS") return "Free · first class";
-  if (d.price === null) return "Price to be confirmed";
-  return d.rate === "FOUR_CLASS_RATE" ? `${money(d.price)} · 4-class rate` : money(d.price);
+export function priceText(d: BookedDate, words: PriceWords = ENGLISH): string {
+  if (d.rate === "FREE_FIRST_CLASS") return words.free;
+  if (d.price === null) return words.toConfirm;
+  return d.rate === "FOUR_CLASS_RATE" ? words.fourRate(money(d.price)) : money(d.price);
 }
 
 /** "$48.00", or a note when a class has no price set yet */
-export function totalText(total: number | null): string {
-  return total === null ? "To be confirmed at the studio" : money(total);
+export function totalText(total: number | null, words: PriceWords = ENGLISH): string {
+  return total === null ? words.totalToConfirm : money(total);
 }
 
 /** Sum of the prices; null when any is unknown. */

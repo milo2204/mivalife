@@ -1,3 +1,5 @@
+import { useLang } from "../i18n";
+
 // ------------------------------------------------------------------
 // Studio address: change these values and both map buttons update.
 // (Placeholder address. Replace it with the real studio address.)
@@ -22,9 +24,10 @@ const appleMapsUrl = `https://maps.apple.com/search?query=${addressText}`;
 const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${searchText}`;
 
 export default function Location() {
+  const { t } = useLang();
   return (
     <div id="location" className="location">
-      <h3 className="location__title">Visit the studio</h3>
+      <h3 className="location__title">{t.location.title}</h3>
       <address className="location__address">
         {STUDIO.street}
         <br />
@@ -32,10 +35,10 @@ export default function Location() {
       </address>
       <div className="location__links">
         <a className="btn btn--small btn--ghost" href={appleMapsUrl} target="_blank" rel="noopener noreferrer">
-          Open in Apple Maps
+          {t.location.apple}
         </a>
         <a className="btn btn--small btn--ghost" href={googleMapsUrl} target="_blank" rel="noopener noreferrer">
-          Open in Google Maps
+          {t.location.google}
         </a>
       </div>
     </div>

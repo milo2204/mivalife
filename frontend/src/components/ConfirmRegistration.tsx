@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { priceText, totalText } from "../pricing";
 import type { ClassDate, Quote } from "../types";
+import { useLang } from "../i18n";
 
 /** The price of the picks, asked from the server when the dialog opens. */
 export type QuoteState = { kind: "loading" } | { kind: "ready"; quote: Quote } | { kind: "error"; message: string };
@@ -33,6 +34,7 @@ export default function ConfirmRegistration({
   onConfirm,
   onCancel,
 }: ConfirmRegistrationProps) {
+  const { t } = useLang();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -58,43 +60,37 @@ export default function ConfirmRegistration({
       }}
     >
       <div className="modal__panel">
-        <h3 id="confirm-title">Confirm your registration</h3>
-        <p id="confirm-summary">
-          Are you sure you want to register for {picks.length === 1 ? "this class" : `these ${picks.length} classes`}?
-        </p>
+        <h3 id="confirm-title">{t.confirm.title}</h3>
+        <p id="confirm-summary">{t.confirm.question(picks.length)}</p>
         <ul className="modal__dates price-list">
           {(priced ?? picks).map((p) => (
             <li key={`${p.startsAt}-${p.className}`}>
               <span>
                 {showClassNames && <strong>{p.className}: </strong>}
-                {formatDate(p.date)} at {p.time}
+                {formatDate(p.date)} {t.calendar.at} {p.time}
               </span>
-              {"rate" in p && <span className="price-list__price">{priceText(p)}</span>}
+              {"rate" in p && <span className="price-list__price">{priceText(p, t.price)}</span>}
             </li>
           ))}
         </ul>
-        {quote.kind === "loading" && <p className="muted">Working out the price…</p>}
+        {quote.kind === "loading" && <p className="muted">{t.confirm.working}</p>}
         {quote.kind === "error" && <p className="notice notice--error">{quote.message}</p>}
         {quote.kind === "ready" && (
           <>
             <p className="price-total">
-              <span>Total</span>
-              <strong>{totalText(quote.quote.total)}</strong>
+              <span>{t.confirm.total}</span>
+              <strong>{totalText(quote.quote.total, t.price)}</strong>
             </p>
-            {hasFourClassRate && (
-              <p className="muted">Each full group of 4 dates of a class is a bundle at the 4-class rate.</p>
-            )}
+            {hasFourClassRate && <p className="muted">{t.confirm.bundleNote}</p>}
           </>
         )}
-        <p className="muted">
-          For {name} ({email})
-        </p>
+        <p className="muted">{t.confirm.forWho(name, email)}</p>
         <div className="modal__actions">
           <button type="button" className="btn btn--ghost" onClick={onCancel}>
-            Go back
+            {t.confirm.back}
           </button>
           <button type="button" className="btn" onClick={onConfirm} disabled={quote.kind === "error"} autoFocus>
-            Yes, register
+            {t.confirm.yes}
           </button>
         </div>
       </div>

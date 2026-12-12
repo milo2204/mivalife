@@ -30,14 +30,29 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The website's language for the server's answers (class text, error messages): set by the main page's
+ * EN | ES switch (i18n.tsx). Other pages leave it English. The server reads the X-Miva-Lang header.
+ */
+let apiLanguage: "en" | "es" = "en";
+
+export function setApiLanguage(lang: "en" | "es") {
+  apiLanguage = lang;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers: {
+      // Given headers replace the JSON default (the receipt upload passes {} so the browser sets multipart)
+      ...((options.headers as Record<string, string> | undefined) ?? { "Content-Type": "application/json" }),
+      "X-Miva-Lang": apiLanguage,
+    },
   });
 
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
+    let message =
+      apiLanguage === "es" ? `La solicitud falló (${response.status})` : `Request failed (${response.status})`;
     let code: string | undefined;
     try {
       const problem = (await response.json()) as ProblemDetail;

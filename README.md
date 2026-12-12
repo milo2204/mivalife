@@ -179,6 +179,11 @@ Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) t
   enforces it: marking any class of a bundle marks all its classes (not cancelled ones) and sends one email. Bookings
   share `booking.bundle_id` when they're in the same bundle; bookings made before this existed show one
   line per date.
+  **Delete** (`registrations.delete`, ADMIN only, migration V11), after a confirmation, with no email to the
+  student: on a class line it deletes that registration (a bundle line deletes all its classes, the
+  server enforces it) and frees the spot; a student left with no classes drops off the list but their
+  record stays. On the student's row it deletes the student (name, email, phone) and every registration of
+  theirs; contact-form messages and a sign-in account linked to them stay, unlinked.
 
 The page only talks to the admin API under `/api/admin/**` (`com.miva.admin.AdminController`).
 Every call needs a signed-in user whose role grants the right permission. Roles inherit: ADMIN gets
@@ -265,6 +270,25 @@ the student and the studio get an email.
 
 There is no password or code: anyone who knows a student's email or full name can see their upcoming
 class dates (nothing else) and move them. See "Next ideas" for an emailed code.
+
+## English / Spanish
+
+The main page has an **EN | ES** switch in the header. Choosing ES changes the whole page to Spanish:
+the menu, hero, class cards, calendars, the register, confirm and reschedule windows, the contact form,
+the footer, dates ("martes, 8 de diciembre") and the server's messages. The choice is remembered on that
+device.
+
+- The website's own words are in `frontend/src/i18n.tsx` (EN and ES side by side; TypeScript checks
+  that both have every key).
+- Class names, descriptions, levels and category names come from the database. Their Spanish text is
+  set in the admin page: **Spanish** fields in the class form, **Name in Spanish** in the category form.
+  Empty = the English text is shown. Migration V12 adds these columns and fills Spanish text for the
+  starting classes and categories (only where their English text wasn't changed).
+- The frontend asks for Spanish with the `X-Miva-Lang: es` header (`com.miva.i18n.Lang`); without it,
+  everything is English, whatever the browser's language.
+- The payment page (payment.html) and the registration summary (registration.html) follow the same
+  choice and have the switch too.
+- Still English: the FAQ page, the admin page and all emails.
 
 ## Email when someone sends the contact form
 

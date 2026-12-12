@@ -38,6 +38,7 @@ import com.miva.domain.DanceClassEntity;
 import com.miva.domain.PaymentMethod;
 import com.miva.domain.PaymentStatus;
 import com.miva.domain.Student;
+import com.miva.domain.StudentRepository;
 
 /** The admin page's "Registered students": everyone who booked a class, with their dates and how they pay. */
 @Service
@@ -50,10 +51,12 @@ public class StudentRegistrations {
 
     private final BookingRepository bookings;
     private final AppUserRepository users;
+    private final StudentRepository students;
 
-    public StudentRegistrations(BookingRepository bookings, AppUserRepository users) {
+    public StudentRegistrations(BookingRepository bookings, AppUserRepository users, StudentRepository students) {
         this.bookings = bookings;
         this.users = users;
+        this.students = students;
     }
 
     /**
@@ -120,6 +123,61 @@ public class StudentRegistrations {
                 .filter(b -> b.getStatus() != BookingStatus.CANCELLED && b.hasSomethingToPay())
                 .forEach(all::add);
         return all;
+    }
+
+    /**
+     * Deletes some of a student's bookings: one class, or a 4-class bundle. A bundle goes as one, so deleting
+     * any of its classes deletes all of them (cancelled ones too). No email is sent.
+     *
+     * @return how many bookings were deleted, and the student's updated row (null when they have no bookings
+     *         left: they drop off the list; the student record stays)
+     */
+    @Transactional
+    public BookingsDeleted deleteBookings(long studentId, List<Long> bookingIds, String adminEmail) {
+        List<Booking> chosen = bookings.findAllById(bookingIds);
+        if (chosen.size() != new HashSet<>(bookingIds).size()
+                || chosen.stream().anyMatch(b -> !b.getStudent().getId().equals(studentId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Those bookings are not this student's.");
+        }
+        List<Booking> theirs = bookings.findByStudentIdOrderByBookedAtDesc(studentId);
+        Map<Long, UUID> older = olderBundles(theirs);
+        Function<Booking, UUID> bundleOf = b -> b.getBundleId() != null ? b.getBundleId() : older.get(b.getId());
+        Set<UUID> bundles = chosen.stream().map(bundleOf).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ids = new HashSet<>(bookingIds);
+        List<Booking> deleted = theirs.stream()
+                .filter(b -> ids.contains(b.getId()) || bundles.contains(bundleOf.apply(b)))
+                .toList();
+
+        bookings.deleteAll(deleted);
+        bookings.flush();
+        log.info("ADMIN <{}> deleted {} booking(s) of student {}: {}", adminEmail, deleted.size(), studentId,
+                deleted.stream().map(b -> b.getSession().getDanceClass().getName() + " "
+                        + b.getSession().getStartsAt().atZone(STUDIO_ZONE).toLocalDate()).toList());
+
+        List<Booking> left = theirs.stream().filter(b -> !deleted.contains(b))
+                .sorted(Comparator.comparing(Booking::getBookedAt).reversed()
+                        .thenComparing(b -> b.getSession().getStartsAt()))
+                .toList();
+        return new BookingsDeleted(deleted.size(), left.isEmpty() ? null : toStudent(left));
+    }
+
+    /**
+     * Deletes a student with every registration of theirs: all their bookings and the student record (name,
+     * email, phone). Contact-form messages and a sign-in account linked to them stay, unlinked. No email is sent.
+     *
+     * @return how many bookings were deleted (student is always null)
+     */
+    @Transactional
+    public BookingsDeleted deleteStudent(long studentId, String adminEmail) {
+        Student s = students.findById(studentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "That student doesn't exist."));
+        String email = s.getEmail();
+        int deleted = bookings.deleteAllOfStudent(studentId);
+        students.unlinkInquiries(studentId);
+        students.unlinkUser(studentId);
+        students.deleteRow(studentId);
+        log.info("ADMIN <{}> deleted student {} <{}> and {} booking(s)", adminEmail, studentId, email, deleted);
+        return new BookingsDeleted(deleted, null);
     }
 
     /** Every student with at least one booking, most recently registered first. */

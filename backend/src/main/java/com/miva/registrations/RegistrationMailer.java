@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 
 import com.miva.domain.PaymentMethod;
 import com.miva.mail.CancellationPolicy;
+import com.miva.mail.EmailLayout;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -101,7 +102,8 @@ public class RegistrationMailer {
         }
         mail.setReplyTo(student.email());
         mail.setSubject("Zelle payment received: " + oneLine(student.name()) + ", " + oneLine(result.className()));
-        mail.setText("""
+        String phone = student.phone() == null || student.phone().isBlank() ? "-" : student.phone();
+        String plain = """
                 %s paid through Zelle for the classes below. The receipt they uploaded is attached.
                 Please check it against the studio's Zelle account.
 
@@ -112,9 +114,17 @@ public class RegistrationMailer {
                 %s
                 --
                 Reply to this email to answer %s directly.
-                """.formatted(student.name(), student.name(), student.email(),
-                student.phone() == null || student.phone().isBlank() ? "-" : student.phone(),
-                summary(result), student.name()) + CancellationPolicy.TEXT);
+                """.formatted(student.name(), student.name(), student.email(), phone,
+                summary(result), student.name()) + CancellationPolicy.TEXT;
+        String html = EmailLayout.page("Zelle payment received",
+                EmailLayout.p("<strong>" + html(student.name()) + "</strong> paid through Zelle for the classes "
+                        + "below. The receipt they uploaded is attached.")
+                        + EmailLayout.box("Please check it against the studio's Zelle account.", EmailLayout.Tone.OK)
+                        + EmailLayout.details("Name", student.name(), "Email", student.email(), "Phone", phone,
+                                "Payment", "Zelle")
+                        + EmailLayout.columns(summary(result))
+                        + EmailLayout.note("Reply to this email to answer " + html(student.name()) + " directly."));
+        mail.setText(plain, html);
         mail.addAttachment(receipt.fileName(), new ByteArrayResource(receipt.data()), receipt.contentType());
         return message;
     }
@@ -123,7 +133,7 @@ public class RegistrationMailer {
     MimeMessage studioInPersonMessage(JavaMailSender sender, RegistrationResponse result, Student student)
             throws MessagingException {
         MimeMessage message = sender.createMimeMessage();
-        MimeMessageHelper mail = new MimeMessageHelper(message, false, "UTF-8");
+        MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8");
         mail.setTo(studio.split("\\s*,\\s*"));
         if (!from.isEmpty()) {
             mail.setFrom(from);
@@ -132,6 +142,15 @@ public class RegistrationMailer {
         String toCollect = result.total() == null ? "to be confirmed (a class has no price set)" : money(result.total());
         mail.setSubject("In-person registration: " + oneLine(student.name()) + ", " + oneLine(result.className())
                 + (result.total() == null ? "" : " (" + money(result.total()) + " to collect)"));
+        String phone = student.phone() == null || student.phone().isBlank() ? "-" : student.phone();
+        String html = EmailLayout.page("New in-person registration",
+                EmailLayout.p("<strong>" + html(student.name()) + "</strong> registered and chose to pay in person, "
+                        + "at the studio before their first class. Nothing has been paid yet.")
+                        + EmailLayout.details("Name", student.name(), "Email", student.email(), "Phone", phone,
+                                "Payment", "In person", "To collect", toCollect)
+                        + EmailLayout.columns(summary(result))
+                        + EmailLayout.box("They were reminded: " + html(IN_PERSON_REMINDER), EmailLayout.Tone.WARNING)
+                        + EmailLayout.note("Reply to this email to answer " + html(student.name()) + " directly."));
         mail.setText("""
                 %s registered and chose to pay in person, at the studio before their first class.
                 Nothing has been paid yet.
@@ -147,9 +166,8 @@ public class RegistrationMailer {
 
                 --
                 Reply to this email to answer %s directly.
-                """.formatted(student.name(), student.name(), student.email(),
-                student.phone() == null || student.phone().isBlank() ? "-" : student.phone(),
-                toCollect, summary(result), IN_PERSON_REMINDER, student.name()) + CancellationPolicy.TEXT);
+                """.formatted(student.name(), student.name(), student.email(), phone,
+                toCollect, summary(result), IN_PERSON_REMINDER, student.name()) + CancellationPolicy.TEXT, html);
         return message;
     }
 
@@ -187,9 +205,10 @@ public class RegistrationMailer {
 
         boolean inPerson = result.paymentMethod() == PaymentMethod.IN_PERSON;
         String greeting = "Hi " + student.name() + ",";
-        // Zelle: same words as under the heading of the summary page (RegistrationPage.tsx)
+        // Zelle: the studio still has to check the payment before confirming
         String registered = result.paymentMethod() == PaymentMethod.ZELLE
-                ? "We have received your registration. Your receipt is on the way to " + student.email() + "."
+                ? "We have received your request. We will confirm your registration shortly. "
+                        + "Please be attentive to your email."
                 : "You're registered! " + paymentLine(result);
         String summary = summary(result);
         String closing = "See you at the studio. Please arrive 10 minutes early.";
@@ -197,15 +216,15 @@ public class RegistrationMailer {
         String plain = greeting + "\n\n" + registered + "\n\n"
                 + (inPerson ? "REMINDER: " + IN_PERSON_REMINDER + "\n\n" : "")
                 + summary + "\n" + closing + "\n\nMIVA LIFE\n" + CancellationPolicy.TEXT;
-        String html = "<div style=\"font-family: Arial, Helvetica, sans-serif; font-size: 15px; color: #1a1a1a;\">"
-                + "<p>" + html(greeting) + "</p>"
-                + "<p>" + html(registered) + "</p>"
-                + (inPerson ? inPersonReminderHtml() : "")
-                // The summary is laid out in columns, so keep its spacing
-                + "<pre style=\"font-family: Menlo, Consolas, monospace; font-size: 13px; line-height: 1.5;\">"
-                + html(summary) + "</pre>"
-                + "<p>" + html(closing) + "</p>"
-                + "<p>MIVA LIFE</p>" + CancellationPolicy.HTML + "</div>";
+        String html = EmailLayout.page(
+                result.paymentMethod() == PaymentMethod.ZELLE ? "We received your request" : "You're registered!",
+                EmailLayout.p(html(greeting))
+                        + EmailLayout.p(html(registered))
+                        + (inPerson ? EmailLayout.box(inPersonReminderHtml(), EmailLayout.Tone.WARNING) : "")
+                        // The summary is laid out in columns, so keep its spacing
+                        + EmailLayout.columns(summary)
+                        + EmailLayout.p(html(closing))
+                        + EmailLayout.signature());
         mail.setText(plain, html);
         return message;
     }

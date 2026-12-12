@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { ApiError, getQuote, registerForClass, registerMixed } from "../api";
 import { money } from "../pricing";
+import { useLang, type Dictionary } from "../i18n";
 import FreeClassAlert from "../components/FreeClassAlert";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
@@ -11,37 +12,33 @@ import SummaryColumns from "./SummaryColumns";
 /** backend: Registrations.FREE_CLASS_USED */
 const FREE_CLASS_USED = "FREE_CLASS_USED";
 
-const METHODS: { value: PaymentMethod; label: string; description: string }[] = [
-  { value: "IN_PERSON", label: "In person", description: "Pay at the studio before your first class." },
-  {
-    value: "ZELLE",
-    label: "Pay through Zelle",
-    description: "Scan our QR code, pay now, and upload your receipt.",
-  },
-];
+/** The two ways to pay, with their words in the page's language (i18n.tsx, payment). */
+function methods(t: Dictionary): { value: PaymentMethod; label: string; description: string }[] {
+  return [
+    { value: "IN_PERSON", label: t.payment.inPerson, description: t.payment.inPersonText },
+    { value: "ZELLE", label: t.payment.zelle, description: t.payment.zelleText },
+  ];
+}
 
 /** Receipt images the server accepts (it checks the file's bytes too): backend ReceiptFile. */
 const RECEIPT_TYPES = ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"];
 const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 
-/** Why this file can't be the receipt, or null when it's fine. */
-function receiptProblem(file: File): string | null {
+/** Why this file can't be the receipt (its message: i18n.tsx, payment), or null when it's fine. */
+function receiptProblem(file: File): "type" | "size" | null {
   const heic = /\.(heic|heif)$/i.test(file.name); // some browsers give HEIC photos no type
-  if (!RECEIPT_TYPES.includes(file.type) && !heic) {
-    return "Please choose an image of the receipt (PNG, JPEG, WEBP or HEIC).";
-  }
-  if (file.size > RECEIPT_MAX_BYTES) {
-    return "That image is bigger than 5 MB. Please choose a smaller one (a screenshot works well).";
-  }
+  if (!RECEIPT_TYPES.includes(file.type) && !heic) return "type";
+  if (file.size > RECEIPT_MAX_BYTES) return "size";
   return null;
 }
 
-type QuoteState = { kind: "loading" } | { kind: "ready"; quote: Quote } | { kind: "error"; message: string };
+// message null = our own generic one, in the page's language
+type QuoteState = { kind: "loading" } | { kind: "ready"; quote: Quote } | { kind: "error"; message: string | null };
 
 type SubmitState =
   | { kind: "idle" }
   | { kind: "sending" }
-  | { kind: "error"; message: string }
+  | { kind: "error"; message: string | null }
   // the email already used its free first class of a picked class: ask before registering as paid
   | { kind: "freeClassUsed"; message: string };
 
@@ -53,13 +50,14 @@ type SubmitState =
  * emails a confirmation to the student, and opens registration.html.
  */
 export default function PaymentPage() {
+  const { t, lang } = useLang();
   const [pending] = useState(loadPending);
   const [quote, setQuote] = useState<QuoteState>({ kind: "loading" });
   const [method, setMethod] = useState<PaymentMethod | null>(null);
   const [submit, setSubmit] = useState<SubmitState>({ kind: "idle" });
   // The Zelle receipt image: kept only in this page until the student completes the registration
   const [receipt, setReceipt] = useState<File | null>(null);
-  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<"type" | "size" | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
 
   // A thumbnail of the chosen receipt (freed when it changes or the page closes)
@@ -82,23 +80,23 @@ export default function PaymentPage() {
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        const message = error instanceof Error ? error.message : "Couldn't work out the price. Please try again.";
-        setQuote({ kind: "error", message });
+        setQuote({ kind: "error", message: error instanceof Error ? error.message : null });
       });
     return () => {
       cancelled = true;
     };
-  }, [pending]);
+    // lang: the class names come from the server in the chosen language
+  }, [pending, lang]);
 
   if (!pending) {
     return (
       <>
         <Header base="/" />
         <main className="container summary summary--empty">
-          <h1>Nothing to pay for yet</h1>
-          <p className="muted">Pick your classes on the home page to register.</p>
+          <h1>{t.payment.emptyTitle}</h1>
+          <p className="muted">{t.payment.emptyText}</p>
           <a className="btn" href="/#classes">
-            See the classes
+            {t.payment.seeClasses}
           </a>
         </main>
         <Footer base="/" />
@@ -158,8 +156,7 @@ export default function PaymentPage() {
         setSubmit({ kind: "freeClassUsed", message: error.message });
         return;
       }
-      const message = error instanceof Error ? error.message : "Something went wrong. Please try again.";
-      setSubmit({ kind: "error", message });
+      setSubmit({ kind: "error", message: error instanceof Error ? error.message : null });
     }
   }
 
@@ -168,133 +165,139 @@ export default function PaymentPage() {
       <Header base="/" />
       <main className="container summary">
         <header className="summary__head">
-          <p className="notice notice--step">Almost done</p>
-          <h1>Choose how to pay</h1>
-          <p className="muted">
-            For {name} ({pending.email}). Your classes are booked once you complete your registration.
-          </p>
+          <p className="notice notice--step">{t.payment.step}</p>
+          <h1>{t.payment.title}</h1>
+          <p className="muted">{t.payment.forWho(name, pending.email)}</p>
         </header>
 
-        {quote.kind === "loading" && <p className="muted">Working out the price…</p>}
-        {quote.kind === "error" && <p className="notice notice--error">{quote.message}</p>}
+        {quote.kind === "loading" && <p className="muted">{t.payment.working}</p>}
+        {quote.kind === "error" && <p className="notice notice--error">{quote.message ?? t.payment.priceError}</p>}
+        <form className="summary__panel payment" onSubmit={complete} aria-labelledby="payment-title">
+                  <h2 id="payment-title">{t.payment.method}</h2>
+                  {nothingToPay ? (
+                    <p>{t.payment.nothingToPay}</p>
+                  ) : (
+                    <fieldset className="payment__methods">
+                      <legend className="visually-hidden">{t.payment.howPay}</legend>
+                      {methods(t).map((m) => (
+                        <label key={m.value} className={method === m.value ? "payment__method payment__method--on" : "payment__method"}>
+                          <input
+                            type="radio"
+                            name="paymentMethod"
+                            value={m.value}
+                            checked={method === m.value}
+                            onChange={() => setMethod(m.value)}
+                            required
+                          />
+                          <span>
+                            <strong>{m.label}</strong>
+                            <span className="muted">{m.description}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+
+                  {inPerson && (
+                    <div className="zelle in-person">
+                      <div className="zelle__steps">
+                        <h3>{t.payment.inPersonTitle}</h3>
+                        {/* Same words, in the confirmation email: backend RegistrationMailer.IN_PERSON_REMINDER */}
+                        <p className="in-person__note">
+                          {t.payment.inPersonNoteBefore}
+                          <span className="in-person-note-alert">
+                            <strong>{t.payment.inPersonNoteStrong}</strong>
+                          </span>
+                          {t.payment.inPersonNoteAfter}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {zelle && (
+                    <div className="zelle">
+                      <img
+                        className="zelle__qr"
+                        src="/MIVA_ZELLE_QR.png"
+                        alt={t.payment.qrAlt}
+                        width={220}
+                        height={222}
+                      />
+                      <div className="zelle__steps">
+                        <h3>{t.payment.zelleTitle}</h3>
+                        <ol>
+                          <li>
+                            {t.payment.scanBefore}
+                            <strong>{total === null ? t.payment.theTotal : money(total)}</strong>
+                            {t.payment.scanAfter}
+                            <ul>
+                              <li>{t.payment.noScan}</li>
+                            </ul>
+                          </li>
+                          <li>{t.payment.memo}</li>
+                          <li>{t.payment.screenshot}</li>
+                          <li>{t.payment.upload}</li>
+                        </ol>
+                        <label className="zelle__upload">
+                          <span>
+                            {t.payment.receipt} <span className="muted">{t.payment.receiptHint}</span>
+                          </span>
+                          <input
+                            type="file"
+                            name="receipt"
+                            accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
+                            onChange={chooseReceipt}
+                            required
+                          />
+                        </label>
+                        {receiptError && (
+                          <p className="notice notice--error">
+                            {receiptError === "type" ? t.payment.receiptType : t.payment.receiptSize}
+                          </p>
+                        )}
+                        {receipt && (
+                          <div className="zelle__receipt">
+                            {preview && <img src={preview} alt={t.payment.receiptAlt} />}
+                            <span className="notice notice--ok">{receipt.name}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {submit.kind === "error" && (
+                    <p className="notice notice--error">
+                      {submit.message ?? t.payment.tryAgain} <a href="/#classes">{t.payment.otherDates}</a>
+                    </p>
+                  )}
+
+                  <div className="payment__actions">
+                    <a className="btn btn--ghost" href="/#classes">
+                      {t.payment.back}
+                    </a>
+                    <button
+                      type="submit"
+                      className="btn"
+                      disabled={
+                        quote.kind !== "ready" ||
+                        submit.kind === "sending" ||
+                        (!nothingToPay && method === null) ||
+                        (zelle && receipt === null)
+                      }
+                    >
+                      {submit.kind === "sending" ? t.payment.registering : t.payment.complete}
+                    </button>
+                  </div>
+                </form>
+                <br/>
         {quote.kind === "ready" && <SummaryColumns dates={quote.quote.dates} total={quote.quote.total} />}
 
-        <form className="summary__panel payment" onSubmit={complete} aria-labelledby="payment-title">
-          <h2 id="payment-title">Payment method</h2>
-          {nothingToPay ? (
-            <p>Nothing to pay: these are free first classes.</p>
-          ) : (
-            <fieldset className="payment__methods">
-              <legend className="visually-hidden">How will you pay?</legend>
-              {METHODS.map((m) => (
-                <label key={m.value} className={method === m.value ? "payment__method payment__method--on" : "payment__method"}>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value={m.value}
-                    checked={method === m.value}
-                    onChange={() => setMethod(m.value)}
-                    required
-                  />
-                  <span>
-                    <strong>{m.label}</strong>
-                    <span className="muted">{m.description}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
 
-          {inPerson && (
-            <div className="zelle in-person">
-              <div className="zelle__steps">
-                <h3>Pay in person</h3>
-                {/* Same words, in the confirmation email: backend RegistrationMailer.IN_PERSON_REMINDER */}
-                <p className="in-person__note">
-                  When selecting in-person payment, <span className="in-person-note-alert"><strong>your reservation is subject to availability</strong></span>, as spots are
-                  confirmed in the order payments are received.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {zelle && (
-            <div className="zelle">
-              <img
-                className="zelle__qr"
-                src="/MIVA_ZELLE_QR.png"
-                alt="MIVA LIFE Zelle QR code"
-                width={220}
-                height={222}
-              />
-              <div className="zelle__steps">
-                <h3>Pay through Zelle</h3>
-                <ol>
-                  <li>
-                    Scan this QR code with your bank's app and send{" "}
-                    <strong>{total === null ? "the total" : money(total)}</strong> to MIVA LIFE through Zelle.
-                    <ul>
-                        <li>If you can't scan the QR code just use the identifier MIVALIFE. The company name should appear as MIVA LIFE LLC.</li>
-                    </ul>
-                  </li>
-                  <li>Add a memo with your name to the payment.</li>
-                  <li>When the payment is done, take a screenshot or photo of the receipt.</li>
-                  <li>Upload it below, then complete your registration.</li>
-                </ol>
-                <label className="zelle__upload">
-                  <span>
-                    Zelle receipt <span className="muted">(PNG, JPEG, WEBP or HEIC, up to 5 MB)</span>
-                  </span>
-                  <input
-                    type="file"
-                    name="receipt"
-                    accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
-                    onChange={chooseReceipt}
-                    required
-                  />
-                </label>
-                {receiptError && <p className="notice notice--error">{receiptError}</p>}
-                {receipt && (
-                  <div className="zelle__receipt">
-                    {preview && <img src={preview} alt="Your Zelle receipt" />}
-                    <span className="notice notice--ok">{receipt.name}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {submit.kind === "error" && (
-            <p className="notice notice--error">
-              {submit.message}{" "}
-              <a href="/#classes">Pick other dates</a>
-            </p>
-          )}
-
-          <div className="payment__actions">
-            <a className="btn btn--ghost" href="/#classes">
-              Back to classes
-            </a>
-            <button
-              type="submit"
-              className="btn"
-              disabled={
-                quote.kind !== "ready" ||
-                submit.kind === "sending" ||
-                (!nothingToPay && method === null) ||
-                (zelle && receipt === null)
-              }
-            >
-              {submit.kind === "sending" ? "Registering…" : "Complete registration"}
-            </button>
-          </div>
-        </form>
       </main>
       <Footer base="/" />
 
       {submit.kind === "freeClassUsed" && (
         <FreeClassAlert
-          className="these classes"
           message={submit.message}
           onContinue={() => void send(true)}
           onCancel={() => setSubmit({ kind: "idle" })}

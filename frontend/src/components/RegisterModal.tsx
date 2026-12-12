@@ -4,7 +4,8 @@ import { getCalendar, getClassDates, getQuote } from "../api";
 import { savePending } from "../registration/saved";
 import ConfirmRegistration, { type QuoteState } from "./ConfirmRegistration";
 import type { ClassDate, ClassMonth, DanceClass } from "../types";
-import { WEEKDAYS, addMonths, longDate, monthCells, monthLabel, shortDate, spotsText } from "./calendarDates";
+import { addMonths, longDate, monthCells, monthLabel, shortDate } from "./calendarDates";
+import { useLang } from "../i18n";
 
 interface RegisterModalProps {
   /** the class to register for; undefined = every class in one calendar ("Register mixed classes") */
@@ -36,6 +37,8 @@ function pickKey(d: ClassDate): string {
 }
 
 export default function RegisterModal({ danceClass, onClose }: RegisterModalProps) {
+  const { t: text } = useLang();
+  const locale = text.locale;
   const mixed = danceClass === undefined;
   const classId = danceClass?.id;
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -79,12 +82,14 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
       })
       .catch((error: unknown) => {
         if (cancelled) return;
-        const message = error instanceof Error ? error.message : "Something went wrong.";
+        const message = error instanceof Error ? error.message : text.register.somethingWrong;
         setMonthState({ kind: "error", message });
       });
     return () => {
       cancelled = true;
     };
+    // t: only for the fallback message; a language switch doesn't need a reload
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [classId, month]);
 
   const data = monthState.kind === "ready" ? monthState.data : null;
@@ -141,7 +146,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
       })
       .catch((error: unknown) => {
         if (asked !== quoteRequest.current) return;
-        const message = error instanceof Error ? error.message : "Couldn't work out the price. Please try again.";
+        const message = error instanceof Error ? error.message : text.register.priceError;
         setQuote({ kind: "error", message });
       });
   }
@@ -178,10 +183,10 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
       <div className="modal__panel">
         <header className="modal__head">
           <div>
-            <p className="card__category">{danceClass ? danceClass.category : "All classes"}</p>
-            <h3 id="register-title">{danceClass ? `Register for ${danceClass.name}` : "Register for mixed classes"}</h3>
+            <p className="card__category">{danceClass ? danceClass.category : text.register.allClasses}</p>
+            <h3 id="register-title">{danceClass ? text.register.titleFor(danceClass.name) : text.register.titleMixed}</h3>
           </div>
-          <button type="button" className="modal__close" onClick={onClose} aria-label="Close">
+          <button type="button" className="modal__close" onClick={onClose} aria-label={text.register.close}>
             ×
           </button>
         </header>
@@ -194,19 +199,19 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
               className="calendar__arrow"
               onClick={() => changeMonth(-1)}
               disabled={!data || !shownMonth || shownMonth <= data.firstMonth}
-              aria-label="Previous month"
+              aria-label={text.calendar.previous}
             >
               ‹
             </button>
             <p className="calendar__month" aria-live="polite">
-              {shownMonth ? monthLabel(shownMonth) : "Loading…"}
+              {shownMonth ? monthLabel(shownMonth, locale) : text.calendar.loading}
             </p>
             <button
               type="button"
               className="calendar__arrow"
               onClick={() => changeMonth(1)}
               disabled={!data || !shownMonth || shownMonth >= data.lastMonth}
-              aria-label="Next month"
+              aria-label={text.calendar.next}
             >
               ›
             </button>
@@ -216,7 +221,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
             <p className="notice notice--error">{monthState.message}</p>
           ) : (
             <div className="calendar__grid" role="grid" aria-busy={monthState.kind === "loading"}>
-              {WEEKDAYS.map((w) => (
+              {text.calendar.weekdays.map((w) => (
                 <span key={w} className="calendar__weekday" role="columnheader">
                   {w}
                 </span>
@@ -246,7 +251,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
                       className={classes.join(" ")}
                       onClick={() => clickDay(date)}
                       aria-pressed={picked}
-                      aria-label={`${longDate(date)}${mixed ? `, ${times.length} ${times.length === 1 ? "class" : "classes"}` : ""}${full ? ", full" : ""}`}
+                      aria-label={`${longDate(date, locale)}${mixed ? text.calendar.dayClasses(times.length) : ""}${full ? text.calendar.dayFull : ""}`}
                     >
                       {day}
                     </button>
@@ -256,20 +261,16 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
           )}
 
           {data && !data.open && (
-            <p className="muted calendar__empty">
-              Registration for {monthLabel(data.month)} isn't open yet. Please check back soon.
-            </p>
+            <p className="muted calendar__empty">{text.calendar.notOpen(monthLabel(data.month, locale))}</p>
           )}
           {data && data.open && data.dates.length === 0 && (
-            <p className="muted calendar__empty">No more dates this month.</p>
+            <p className="muted calendar__empty">{text.calendar.noMoreDates}</p>
           )}
         </div>
 
         {focusedDate && timesOnFocusedDate.length > 0 && (
           <div className="times">
-            <p className="times__label">
-              {longDate(focusedDate)}: pick one or more {mixed ? "classes" : "times"}
-            </p>
+            <p className="times__label">{text.register.pickTimes(longDate(focusedDate, locale), mixed)}</p>
             <div className="times__list">
               {timesOnFocusedDate.map((t) => {
                 const picked = picks.has(pickKey(t));
@@ -283,7 +284,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
                     aria-pressed={picked}
                   >
                     <strong>{mixed ? `${t.className} · ${t.time}` : t.time}</strong>
-                    <span>{spotsText(t.spotsLeft)}</span>
+                    <span>{t.spotsLeft === 0 ? text.calendar.full : text.calendar.spotsLeft(t.spotsLeft)}</span>
                   </button>
                 );
               })}
@@ -293,20 +294,20 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
 
         {sortedPicks.length > 0 && (
           <div className="picks">
-            <p className="times__label">
-              {sortedPicks.length === 1 ? "1 date selected" : `${sortedPicks.length} dates selected`}
-            </p>
+            <p className="times__label">{text.register.selected(sortedPicks.length)}</p>
             <ul className="picks__list">
               {sortedPicks.map((p) => (
                 <li key={pickKey(p)} className="pick">
                   <span>
-                    {shortDate(p.date)} · {mixed ? `${p.className} ${p.time}` : p.time}
+                    {shortDate(p.date, locale)} · {mixed ? `${p.className} ${p.time}` : p.time}
                   </span>
                   <button
                     type="button"
                     className="pick__remove"
                     onClick={() => togglePick(p)}
-                    aria-label={`Remove ${mixed ? `${p.className} on ` : ""}${longDate(p.date)} at ${p.time}`}
+                    aria-label={text.register.remove(
+                      `${mixed ? `${p.className}, ` : ""}${longDate(p.date, locale)} ${text.calendar.at} ${p.time}`,
+                    )}
                   >
                     ×
                   </button>
@@ -319,7 +320,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
         {sortedPicks.length > 0 ? (
           <form className="form modal__form" onSubmit={register}>
             <label>
-              First name
+              {text.register.firstName}
               <input
                 name="firstName"
                 value={details.firstName}
@@ -330,7 +331,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
               />
             </label>
             <label>
-              Last name
+              {text.register.lastName}
               <input
                 name="lastName"
                 value={details.lastName}
@@ -341,7 +342,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
               />
             </label>
             <label>
-              Email
+              {text.register.email}
               <input
                 name="email"
                 type="email"
@@ -354,7 +355,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
             </label>
             <label>
               <span>
-                Phone <span className="muted">(optional)</span>
+                {text.register.phone} <span className="muted">{text.register.optional}</span>
               </span>
               <input
                 name="phone"
@@ -367,11 +368,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
             </label>
             <div className="form__full form__footer">
               <button type="submit" className="btn" disabled={submit.kind === "leaving"}>
-                {submit.kind === "leaving"
-                  ? "Opening payment…"
-                  : sortedPicks.length === 1
-                    ? "Register for 1 class"
-                    : `Register for ${sortedPicks.length} classes`}
+                {submit.kind === "leaving" ? text.register.opening : text.register.submit(sortedPicks.length)}
               </button>
             </div>
           </form>
@@ -379,7 +376,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
           !focusedDate &&
           data &&
           data.dates.length > 0 && (
-            <p className="muted modal__hint">Pick one or more highlighted dates to register.</p>
+            <p className="muted modal__hint">{text.register.hint}</p>
           )
         )}
       </div>
@@ -391,7 +388,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
           showClassNames={mixed}
           name={`${details.firstName.trim()} ${details.lastName.trim()}`}
           email={details.email.trim()}
-          formatDate={longDate}
+          formatDate={(date) => longDate(date, locale)}
           onConfirm={goToPayment}
           onCancel={() => setSubmit({ kind: "idle" })}
         />

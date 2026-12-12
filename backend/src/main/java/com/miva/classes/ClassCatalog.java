@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.miva.domain.ClassSchedule;
 import com.miva.domain.DanceClassEntity;
 import com.miva.domain.DanceClassRepository;
+import com.miva.i18n.Lang;
 import com.miva.registrations.ClassDate;
 import com.miva.registrations.Registrations;
 
@@ -70,12 +71,13 @@ public class ClassCatalog {
         List<ClassSlot> slots = current.stream()
                 .map(s -> slotOf(s, next.get(s.getId())))
                 .toList();
+        // Lang: the Spanish text from the admin page when the website is in Spanish
         return new DanceClass(
                 c.getSlug(),
-                c.getName(),
-                c.getCategory().getName(),
-                c.getDescription(),
-                c.getLevel(),
+                Lang.name(c),
+                Lang.name(c.getCategory()),
+                Lang.description(c),
+                Lang.level(c),
                 c.getDurationMin(),
                 current.stream().map(ClassCatalog::formatSlot).toList(),
                 slots);

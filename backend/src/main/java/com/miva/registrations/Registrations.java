@@ -28,6 +28,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.miva.i18n.Lang;
+
 import com.miva.domain.Booking;
 import com.miva.domain.BookingRepository;
 import com.miva.domain.BookingStatus;
@@ -70,6 +72,8 @@ public class Registrations {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US);
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US);
+    private static final DateTimeFormatter MONTH_ES =
+            DateTimeFormatter.ofPattern("MMMM 'de' yyyy", Locale.forLanguageTag("es-US"));
 
     private final DanceClassRepository classes;
     private final ClassScheduleRepository schedules;
@@ -183,11 +187,13 @@ public class Registrations {
         boolean nothingToPay = total != null && total.signum() == 0;
         PaymentMethod payment = nothingToPay ? null : request.paymentMethod();
         if (payment == null && !nothingToPay) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose how you'll pay: in person or through Zelle.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, Lang.t("Choose how you'll pay: in person or through Zelle.",
+                    "Elige cómo vas a pagar: en persona o por Zelle."));
         }
         if (payment == PaymentMethod.ZELLE && receipt == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Upload the image of your Zelle receipt once you've paid.");
+                    Lang.t("Upload the image of your Zelle receipt once you've paid.",
+                    "Sube la imagen de tu recibo de Zelle cuando hayas pagado."));
         }
         // One id per bundle (class + bundle number), shared by its 4 bookings
         Map<String, UUID> bundleIds = new LinkedHashMap<>();
@@ -278,7 +284,7 @@ public class Registrations {
                 price = c.getPrice();
             }
             priced.add(new BookedDate(pick.date(), pick.slot().getStartTime().format(TIME), pick.startsAt(),
-                    c.getName(), price, rate, bundle));
+                    Lang.name(c), price, rate, bundle));
         }
         return priced;
     }
@@ -306,19 +312,24 @@ public class Registrations {
         ClassSchedule slot = schedules.findById(pick.scheduleId())
                 .filter(s -> s.getDanceClass().isActive())
                 .filter(s -> onlyClass == null || s.getDanceClass().getId().equals(onlyClass.getId()))
-                .orElseThrow(() -> refuse(HttpStatus.NOT_FOUND, date, "That class time no longer exists."));
+                .orElseThrow(() -> refuse(HttpStatus.NOT_FOUND, date, Lang.t("That class time no longer exists.",
+                        "Ese horario de clase ya no existe.")));
 
         Instant startsAt = startOf(slot, date);
         YearMonth month = YearMonth.from(date);
         if (!openMonths.existsById(month.atDay(1))) {
-            throw refuse(HttpStatus.BAD_REQUEST, date, "Registration for "
-                    + month.format(MONTH) + " isn't open yet.");
+            throw refuse(HttpStatus.BAD_REQUEST, date, Lang.t(
+                    "Registration for " + month.format(MONTH) + " isn't open yet.",
+                    "La inscripción para " + month.format(MONTH_ES) + " aún no está abierta."));
         }
         if (!runsOn(slot, date)) {
-            throw refuse(HttpStatus.BAD_REQUEST, date, "This class isn't offered on that date.");
+            throw refuse(HttpStatus.BAD_REQUEST, date, Lang.t("This class isn't offered on that date.",
+                    "Esta clase no se ofrece en esa fecha."));
         }
         if (!startsAt.isAfter(clock.instant())) {
-            throw refuse(HttpStatus.BAD_REQUEST, date, "That class has already started. Please pick a later date.");
+            throw refuse(HttpStatus.BAD_REQUEST, date, Lang.t(
+                    "That class has already started. Please pick a later date.",
+                    "Esa clase ya comenzó. Por favor elige una fecha posterior."));
         }
         return new Pick(slot, date, startsAt);
     }
@@ -331,17 +342,23 @@ public class Registrations {
                 pick.startsAt(), pick.startsAt().plus(Duration.ofMinutes(slot.effectiveDurationMin())), slot.effectiveCapacity());
         ClassSession session = sessions.lockByScheduleAndStart(slot.getId(), pick.startsAt()).orElseThrow();
         if (session.getStatus() != SessionStatus.SCHEDULED) {
-            throw refuse(HttpStatus.CONFLICT, pick.date(), "This class was cancelled on that date. Please pick another one.");
+            throw refuse(HttpStatus.CONFLICT, pick.date(), Lang.t(
+                    "This class was cancelled on that date. Please pick another one.",
+                    "Esta clase se canceló en esa fecha. Por favor elige otra."));
         }
 
         Booking booking = bookings.findBySessionIdAndStudentId(session.getId(), student.getId()).orElse(null);
-        String name = pick.danceClass().getName();
+        String name = Lang.name(pick.danceClass());
         if (booking != null && TAKES_A_SPOT.contains(booking.getStatus())) {
-            throw refuse(HttpStatus.CONFLICT, pick.date(), "You're already registered for " + name + " on that date.");
+            throw refuse(HttpStatus.CONFLICT, pick.date(), Lang.t(
+                    "You're already registered for " + name + " on that date.",
+                    "Ya estás inscrito en " + name + " en esa fecha."));
         }
         long taken = bookings.countBySessionIdAndStatusIn(session.getId(), TAKES_A_SPOT);
         if (taken >= session.getCapacity()) {
-            throw refuse(HttpStatus.CONFLICT, pick.date(), "Sorry, " + name + " is full on that date. Please pick another one.");
+            throw refuse(HttpStatus.CONFLICT, pick.date(), Lang.t(
+                    "Sorry, " + name + " is full on that date. Please pick another one.",
+                    "Lo sentimos, " + name + " está llena en esa fecha. Por favor elige otra."));
         }
         return new Spot(pick, session, booking);
     }
@@ -372,22 +389,28 @@ public class Registrations {
         Booking booking = bookings.findById(request.bookingId())
                 .filter(b -> b.getStudent().getId().equals(student.getId()))
                 .filter(b -> b.getStatus() == BookingStatus.BOOKED)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "We couldn't find that class in your registrations."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, Lang.t(
+                        "We couldn't find that class in your registrations.",
+                        "No encontramos esa clase en tus inscripciones.")));
         String cannotChange = cannotChange(booking);
         if (cannotChange != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, cannotChange);
         }
         LocalDate lastDate = lastDateOf(booking);
         if (request.date().isAfter(lastDate)) {
-            throw refuse(HttpStatus.BAD_REQUEST, request.date(), "You can only move this class to a date up to "
-                    + lastDate.format(SHORT_DATE) + ", 30 days after you registered.");
+            throw refuse(HttpStatus.BAD_REQUEST, request.date(), Lang.t(
+                    "You can only move this class to a date up to " + lastDate.format(SHORT_DATE)
+                            + ", 30 days after you registered.",
+                    "Solo puedes mover esta clase hasta el " + Lang.shortDate(lastDate)
+                            + ", 30 días después de inscribirte."));
         }
 
         ClassSession from = booking.getSession();
         Pick pick = resolve(from.getDanceClass(), new ClassPick(request.scheduleId(), request.date()));
         if (pick.startsAt().equals(from.getStartsAt())) {
-            throw refuse(HttpStatus.BAD_REQUEST, request.date(), "That's already the date and time of your class.");
+            throw refuse(HttpStatus.BAD_REQUEST, request.date(), Lang.t(
+                    "That's already the date and time of your class.",
+                    "Esa ya es la fecha y hora de tu clase."));
         }
         Spot spot = lockSpot(pick, student);
         if (spot.previous() != null) {
@@ -428,7 +451,7 @@ public class Registrations {
         ZonedDateTime start = session.getStartsAt().atZone(STUDIO_ZONE);
         DanceClassEntity c = session.getDanceClass();
         long scheduleId = session.getSchedule() == null ? 0 : session.getSchedule().getId();
-        return new ScheduledClass(b.getId(), c.getSlug(), c.getName(), scheduleId, start.toLocalDate(),
+        return new ScheduledClass(b.getId(), c.getSlug(), Lang.name(c), scheduleId, start.toLocalDate(),
                 start.format(TIME), session.getStartsAt(), lastDateOf(b), cannotChange(b));
     }
 
@@ -441,13 +464,17 @@ public class Registrations {
     private String cannotChange(Booking b) {
         Instant startsAt = b.getSession().getStartsAt();
         if (!clock.instant().isBefore(startsAt.minus(RESCHEDULE_NOTICE))) {
-            return "This class starts in less than 1 hour, so it can no longer be changed. Classes can be changed "
-                    + "up to 1 hour before they start.";
+            return Lang.t("This class starts in less than 1 hour, so it can no longer be changed. Classes can be "
+                            + "changed up to 1 hour before they start.",
+                    "Esta clase empieza en menos de 1 hora, así que ya no se puede cambiar. Las clases se pueden "
+                            + "cambiar hasta 1 hora antes de que empiecen.");
         }
         LocalDate lastDate = lastDateOf(b);
         if (today().isAfter(lastDate)) {
-            return "Classes can be changed within 30 days of registering. Your 30 days for this class ended on "
-                    + lastDate.format(SHORT_DATE) + ".";
+            return Lang.t("Classes can be changed within 30 days of registering. Your 30 days for this class ended on "
+                            + lastDate.format(SHORT_DATE) + ".",
+                    "Las clases se pueden cambiar dentro de los 30 días después de inscribirte. Tus 30 días para "
+                            + "esta clase terminaron el " + Lang.shortDate(lastDate) + ".");
         }
         return null;
     }
@@ -459,11 +486,14 @@ public class Registrations {
     private Student findStudent(String query) {
         String wanted = query == null ? "" : query.trim().replaceAll("\\s+", " ");
         if (wanted.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter your email address or your name.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, Lang.t(
+                    "Enter your email address or your name.", "Escribe tu correo electrónico o tu nombre."));
         }
-        ResponseStatusException notFound = new ResponseStatusException(HttpStatus.NOT_FOUND,
+        ResponseStatusException notFound = new ResponseStatusException(HttpStatus.NOT_FOUND, Lang.t(
                 "We couldn't find a registration for \"" + wanted + "\". Please check it, or try the email "
-                        + "address you registered with.");
+                        + "address you registered with.",
+                "No encontramos una inscripción para \"" + wanted + "\". Por favor revísalo, o intenta con el "
+                        + "correo electrónico con el que te inscribiste."));
         if (wanted.contains("@")) {
             return students.findByEmailIgnoreCase(wanted).orElseThrow(() -> notFound);
         }
@@ -472,8 +502,10 @@ public class Registrations {
             throw notFound;
         }
         if (named.size() > 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "More than one student has that name. Please enter the email address you registered with.");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, Lang.t(
+                    "More than one student has that name. Please enter the email address you registered with.",
+                    "Hay más de un estudiante con ese nombre. Por favor escribe el correo electrónico con el que "
+                            + "te inscribiste."));
         }
         return named.getFirst();
     }
@@ -489,10 +521,12 @@ public class Registrations {
 
     /** 409 with code FREE_CLASS_USED, so the website can ask the student to confirm paid classes. */
     private static ResponseStatusException freeClassUsedError(List<DanceClassEntity> used) {
-        String names = names(used.stream().map(DanceClassEntity::getName).toList());
-        ResponseStatusException error = new ResponseStatusException(HttpStatus.CONFLICT,
+        String names = names(used.stream().map(Lang::name).toList());
+        ResponseStatusException error = new ResponseStatusException(HttpStatus.CONFLICT, Lang.t(
                 "This email has already been registered for " + names
-                        + ", so the free first class benefit for " + names + " can no longer be used.");
+                        + ", so the free first class benefit for " + names + " can no longer be used.",
+                "Este correo electrónico ya se inscribió en " + names
+                        + ", así que el beneficio de la primera clase gratis de " + names + " ya no se puede usar."));
         error.getBody().setProperty("code", FREE_CLASS_USED);
         return error;
     }
@@ -502,12 +536,12 @@ public class Registrations {
         if (names.size() <= 1) {
             return String.join("", names);
         }
-        return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
+        return String.join(", ", names.subList(0, names.size() - 1)) + Lang.t(" and ", " y ") + names.getLast();
     }
 
-    /** "Tue, Dec 8: " + message */
+    /** "Tue, Dec 8: " + message ("mar, 8 dic: " in Spanish) */
     private static ResponseStatusException refuse(HttpStatus status, LocalDate date, String message) {
-        return new ResponseStatusException(status, date.format(SHORT_DATE) + ": " + message);
+        return new ResponseStatusException(status, Lang.shortDate(date) + ": " + message);
     }
 
     /**
@@ -558,7 +592,7 @@ public class Registrations {
                     spotsLeft = (int) Math.max(0, capacity - taken);
                 }
                 dates.add(new ClassDate(slot.getId(), day, slot.getStartTime().format(TIME), startsAt, spotsLeft,
-                        capacity, danceClass.getSlug(), danceClass.getName()));
+                        capacity, danceClass.getSlug(), Lang.name(danceClass)));
             }
         }
         dates.sort(Comparator.comparing(ClassDate::startsAt));
@@ -577,7 +611,9 @@ public class Registrations {
 
     private DanceClassEntity findClass(String slug) {
         return classes.findBySlugAndActiveTrue(slug)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown class: " + slug));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, Lang.t(
+                        "That class is no longer offered. Please refresh the page.",
+                        "Esa clase ya no se ofrece. Por favor actualiza la página.")));
     }
 
     private LocalDate today() {

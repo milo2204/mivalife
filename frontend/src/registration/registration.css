@@ -202,7 +202,8 @@
 .payment__actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  /* Together on the right: "Back to classes" just left of "Complete registration" */
+  justify-content: flex-end;
   gap: 12px;
   margin-top: 20px;
 }

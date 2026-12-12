@@ -144,6 +144,28 @@ a {
 .logo--small {
   font-size: 1.3rem;
 }
+/* The logo image (public/MIVA_LIFE_logo_principal.png): sized by height, width follows */
+.logo {
+  display: inline-flex;
+  align-items: center;
+}
+.logo__img {
+  display: block;
+  height: 56px;
+  width: auto;
+}
+.logo--small .logo__img {
+  height: 64px;
+}
+/* On the dark footer: the logo in one beige-white colour, so the black letters stay visible */
+.footer .logo__img {
+  filter: brightness(0) invert(0.95);
+}
+.logo:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
 .nav {
   display: flex;
   align-items: center;
@@ -156,6 +178,36 @@ a {
 }
 .nav > a:not(.btn):hover {
   color: var(--olive);
+}
+
+/* EN | ES language switch in the header (main page only) */
+.lang-switch {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--olive-dark);
+  border-radius: 999px;
+}
+.lang-switch__option {
+  padding: 0.3em 0.75em;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--black);
+  font: 600 0.8rem var(--sans);
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.lang-switch__option:hover {
+  color: var(--olive);
+}
+.lang-switch__option--active,
+.lang-switch__option--active:hover {
+  background: var(--olive-dark);
+  color: var(--beige);
+}
+.lang-switch__option:focus-visible {
+  outline: 2px solid var(--olive);
+  outline-offset: 2px;
 }
 
 /* ---------- Hero ---------- */
@@ -396,8 +448,9 @@ a {
 }
 
 .card__register {
-  align-self: flex-start;
+  align-self: stretch; /* full width of the card */
   margin-top: 20px;
+  text-align: center;
 }
 
 /* ---------- Register modal: class calendar ---------- */
@@ -734,6 +787,18 @@ a {
 }
 .form__full {
   grid-column: 1 / -1;
+}
+/* A field that failed its check, e.g. an email not in the name@example.com format */
+.form input[aria-invalid="true"] {
+  border-color: var(--error-on-light);
+}
+.form input[aria-invalid="true"]:focus {
+  outline-color: var(--error-on-light);
+}
+.form__error {
+  color: var(--error-on-light);
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 .form__footer {
   display: flex;

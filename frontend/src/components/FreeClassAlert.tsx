@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
+import { useLang } from "../i18n";
 
 interface FreeClassAlertProps {
-  className: string;
-  /** the server's explanation */
+  /** the server's explanation (in the page's language) */
   message: string;
   onContinue: () => void;
   onCancel: () => void;
@@ -12,7 +12,8 @@ interface FreeClassAlertProps {
  * Shown on the payment page when the student's email already has a booking for a picked class,
  * so their free first class of it can no longer be used. They can still register (as a paid class).
  */
-export default function FreeClassAlert({ className, message, onContinue, onCancel }: FreeClassAlertProps) {
+export default function FreeClassAlert({ message, onContinue, onCancel }: FreeClassAlertProps) {
+  const { t } = useLang();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -35,18 +36,15 @@ export default function FreeClassAlert({ className, message, onContinue, onCance
       }}
     >
       <div className="modal__panel">
-        <h3 id="free-class-title">Free class already used</h3>
+        <h3 id="free-class-title">{t.freeClass.title}</h3>
         <p id="free-class-message">{message}</p>
-        <p className="muted">
-          You can still register for {className}; those dates are charged at the class price (or the 4-class
-          rate when you book 4 or more of them).
-        </p>
+        <p className="muted">{t.freeClass.text}</p>
         <div className="modal__actions">
           <button type="button" className="btn btn--ghost" onClick={onCancel}>
-            Cancel
+            {t.freeClass.cancel}
           </button>
           <button type="button" className="btn" onClick={onContinue} autoFocus>
-            Continue registering
+            {t.freeClass.continue}
           </button>
         </div>
       </div>

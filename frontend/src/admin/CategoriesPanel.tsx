@@ -101,6 +101,11 @@ export default function CategoriesPanel({ onError }: CategoriesPanelProps) {
                   <td>{c.sortOrder}</td>
                   <td>
                     <strong>{c.name}</strong>
+                    {c.nameEs && (
+                      <div className="muted" lang="es">
+                        ES: {c.nameEs}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <code>{c.slug}</code>
@@ -168,6 +173,7 @@ function CategoryEditor({ initial, onSave, onCancel }: CategoryEditorProps) {
     slug: initial?.slug ?? "",
     name: initial?.name ?? "",
     sortOrder: initial?.sortOrder ?? null,
+    nameEs: initial?.nameEs ?? "",
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -195,6 +201,18 @@ function CategoryEditor({ initial, onSave, onCancel }: CategoryEditorProps) {
           maxLength={100}
           placeholder="Latin & Urban"
           autoFocus
+        />
+      </label>
+      <label>
+        <span>
+          Name in Spanish <span className="muted">(optional; empty = the English name)</span>
+        </span>
+        <input
+          value={form.nameEs}
+          onChange={(e) => setForm((f) => ({ ...f, nameEs: e.target.value }))}
+          maxLength={100}
+          placeholder="Latino y Urbano"
+          lang="es"
         />
       </label>
       {initial ? (

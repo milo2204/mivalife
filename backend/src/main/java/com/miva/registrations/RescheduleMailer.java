@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import com.miva.mail.CancellationPolicy;
+import com.miva.mail.EmailLayout;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -72,7 +73,7 @@ public class RescheduleMailer {
     MessageBuilder studentMessage(JavaMailSender sender, String name, String email, RescheduleResult r) {
         return () -> {
             MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper mail = new MimeMessageHelper(message, false, "UTF-8");
+            MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8");
             mail.setTo(email);
             if (!from.isEmpty()) {
                 mail.setFrom(from);
@@ -81,6 +82,14 @@ public class RescheduleMailer {
                 mail.setReplyTo(studio.split("\\s*,\\s*")[0]);
             }
             mail.setSubject("MIVA LIFE: your " + oneLine(r.className()) + " class was changed");
+            String html = EmailLayout.page("Your class was changed",
+                    EmailLayout.p("Hi " + EmailLayout.escape(oneLine(name)) + ",")
+                            + EmailLayout.p("Your <strong>" + EmailLayout.escape(r.className())
+                                    + "</strong> class was changed.")
+                            + changeTable(r)
+                            + EmailLayout.p("Your payment stays the same. See you at the studio. "
+                                    + "Please arrive 10 minutes early.")
+                            + EmailLayout.signature());
             mail.setText("""
                     Hi %s,
 
@@ -93,21 +102,43 @@ public class RescheduleMailer {
 
                     MIVA LIFE
                     """.formatted(oneLine(name), r.className(), r.fromDate().format(LONG_DATE), r.fromTime(),
-                    r.toDate().format(LONG_DATE), r.toTime()) + CancellationPolicy.TEXT);
+                    r.toDate().format(LONG_DATE), r.toTime()) + CancellationPolicy.TEXT, html);
             return message;
         };
+    }
+
+    /** Before (struck through, gray) and Now (bold, in an olive box). */
+    private static String changeTable(RescheduleResult r) {
+        String before = EmailLayout.escape(r.fromDate().format(LONG_DATE) + " at " + r.fromTime());
+        String now = EmailLayout.escape(r.toDate().format(LONG_DATE) + " at " + r.toTime());
+        return EmailLayout.box("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">"
+                + "<tr><td style=\"padding: 3px 18px 3px 0; font-size: 13px; font-weight: 600; color: "
+                + EmailLayout.GRAY + ";\">Before</td>"
+                + "<td style=\"padding: 3px 0; color: " + EmailLayout.GRAY + "; text-decoration: line-through;\">"
+                + before + "</td></tr>"
+                + "<tr><td style=\"padding: 3px 18px 3px 0; font-size: 13px; font-weight: 600; color: "
+                + EmailLayout.OLIVE + ";\">Now</td>"
+                + "<td style=\"padding: 3px 0;\"><strong>" + now + "</strong></td></tr></table>",
+                EmailLayout.Tone.OK);
     }
 
     MessageBuilder studioMessage(JavaMailSender sender, String name, String email, RescheduleResult r) {
         return () -> {
             MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper mail = new MimeMessageHelper(message, false, "UTF-8");
+            MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8");
             mail.setTo(studio.split("\\s*,\\s*"));
             if (!from.isEmpty()) {
                 mail.setFrom(from);
             }
             mail.setReplyTo(email);
             mail.setSubject("Class changed: " + oneLine(name) + ", " + oneLine(r.className()));
+            String html = EmailLayout.page("A student changed a class",
+                    EmailLayout.p("<strong>" + EmailLayout.escape(name) + "</strong> ("
+                            + EmailLayout.escape(email) + ") changed their <strong>"
+                            + EmailLayout.escape(r.className()) + "</strong> class on the website.")
+                            + changeTable(r)
+                            + EmailLayout.note("Reply to this email to answer " + EmailLayout.escape(name)
+                                    + " directly."));
             mail.setText("""
                     %s (%s) changed their %s class on the website.
 
@@ -117,7 +148,7 @@ public class RescheduleMailer {
                     --
                     Reply to this email to answer %s directly.
                     """.formatted(name, email, r.className(), r.fromDate().format(LONG_DATE), r.fromTime(),
-                    r.toDate().format(LONG_DATE), r.toTime(), name) + CancellationPolicy.TEXT);
+                    r.toDate().format(LONG_DATE), r.toTime(), name) + CancellationPolicy.TEXT, html);
             return message;
         };
     }

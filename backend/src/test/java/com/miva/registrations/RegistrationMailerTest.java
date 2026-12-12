@@ -1,6 +1,7 @@
 package com.miva.registrations;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -21,6 +22,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 
 import com.miva.domain.PaymentMethod;
 import com.miva.mail.CancellationPolicy;
+import com.miva.mail.EmailLayout;
 
 import jakarta.mail.BodyPart;
 import jakarta.mail.Part;
@@ -89,7 +91,8 @@ class RegistrationMailerTest {
         assertThat(mail.getAllRecipients()).extracting(a -> ((InternetAddress) a).getAddress())
                 .containsExactly("ana@example.com");
         assertThat(mail.getSubject()).isEqualTo("You're registered at MIVA LIFE: Bachata and Ballet");
-        assertThat(text(mail)).contains("We have received your registration. Your receipt is on the way to ana@example.com.",
+        assertThat(text(mail)).contains("We have received your request. We will confirm your registration shortly. "
+                        + "Please be attentive to your email.",
                 "Bachata (5 classes)", "Tuesday, March 2 at 7:30 PM", "Bachata - 4-class bundle", "Subtotal",
                 "$64.00", "Ballet - Wed, Mar 3 - 7:30 PM", "$89.00");
     }
@@ -98,12 +101,30 @@ class RegistrationMailerTest {
     void everyEmailEndsWithTheCancellationPolicy() throws Exception {
         MimeMessage student = mailer.studentMessage(sender, result(PaymentMethod.IN_PERSON), ana);
         assertThat(part(student, "text/plain")).endsWith(CancellationPolicy.TEXT);
-        assertThat(part(student, "text/html")).endsWith(CancellationPolicy.HTML + "</div>");
+        assertThat(part(student, "text/html")).contains(CancellationPolicy.HTML);
 
-        assertThat((String) mailer.studioInPersonMessage(sender, result(PaymentMethod.IN_PERSON), ana).getContent())
-                .endsWith(CancellationPolicy.TEXT);
-        assertThat(text(mailer.studioMessage(sender, result(PaymentMethod.ZELLE), ana, receipt)))
-                .contains(CancellationPolicy.TEXT);
+        MimeMessage inPerson = mailer.studioInPersonMessage(sender, result(PaymentMethod.IN_PERSON), ana);
+        assertThat(part(inPerson, "text/plain")).endsWith(CancellationPolicy.TEXT);
+        assertThat(part(inPerson, "text/html")).contains(CancellationPolicy.HTML);
+        MimeMessage zelle = mailer.studioMessage(sender, result(PaymentMethod.ZELLE), ana, receipt);
+        assertThat(part(zelle, "text/plain")).contains(CancellationPolicy.TEXT);
+        assertThat(part(zelle, "text/html")).contains(CancellationPolicy.HTML);
+    }
+
+    @Test
+    void everyRegistrationEmailHasTheMivaLifeLook() throws Exception {
+        List<MimeMessage> mails = List.of(
+                mailer.studentMessage(sender, result(PaymentMethod.IN_PERSON), ana),
+                mailer.studentMessage(sender, result(PaymentMethod.ZELLE), ana),
+                mailer.studioInPersonMessage(sender, result(PaymentMethod.IN_PERSON), ana),
+                mailer.studioMessage(sender, result(PaymentMethod.ZELLE), ana, receipt));
+        for (MimeMessage mail : mails) {
+            // Dark olive header with the logo, olive accent, beige background
+            assertThat(part(mail, "text/html")).contains("background: " + EmailLayout.OLIVE_DARK, "MIVA LIFE</span>",
+                    "background: " + EmailLayout.OLIVE, "background: " + EmailLayout.BEIGE);
+        }
+        // The studio still gets the receipt attached
+        assertThat(attachment(mails.get(3)).getFileName()).isEqualTo("zelle-receipt.png");
     }
 
     @Test
@@ -138,7 +159,7 @@ class RegistrationMailerTest {
         MimeMessage mail = mailer.studentMessage(sender, result(PaymentMethod.IN_PERSON), ana);
 
         assertThat(text(mail)).contains("You're registered! You chose to pay in person")
-                .doesNotContain("Your receipt is on the way");
+                .doesNotContain("We will confirm your registration shortly");
     }
 
     @Test
@@ -212,7 +233,7 @@ class RegistrationMailerTest {
                 "Ana Lopez", "ana@example.com", "407-555-0100", "Payment:     In person", "To collect:  $89.00",
                 "Bachata (5 classes)", "Tuesday, March 2 at 7:30 PM", "Bachata - 4-class bundle", "$64.00",
                 "Ballet - Wed, Mar 3 - 7:30 PM", "TOTAL", RegistrationMailer.IN_PERSON_REMINDER);
-        assertThat(mail.getContent()).isInstanceOf(String.class);   // no attachment
+        assertThatThrownBy(() -> attachment(mail)).hasMessage("no attachment");
     }
 
     @Test

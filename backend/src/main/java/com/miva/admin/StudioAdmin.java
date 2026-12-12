@@ -111,6 +111,7 @@ public class StudioAdmin {
         c.setPrice(form.price());
         c.setPrice4Classes(form.price4Classes());
         c.setActive(form.active());
+        setSpanish(c, form);
         c.setSortOrder(classes.maxSortOrder() + 1);
         classes.save(c);
         log.info("ADMIN <{}> added class '{}' ({})", adminEmail, c.getName(), slug);
@@ -132,8 +133,16 @@ public class StudioAdmin {
             c.setPrice4Classes(form.price4Classes());
         }
         c.setActive(form.active());
+        setSpanish(c, form);
         log.info("ADMIN <{}> updated class '{}' ({})", adminEmail, c.getName(), c.getSlug());
         return toAdmin(c);
+    }
+
+    /** The Spanish text for the website's Spanish page; empty = show the English text. */
+    private static void setSpanish(DanceClassEntity c, ClassForm form) {
+        c.setNameEs(form.nameEs());
+        c.setDescriptionEs(form.descriptionEs());
+        c.setLevelEs(form.levelEs());
     }
 
     /** How many students registered for a class, and how many of them paid: shown before deleting it. */
@@ -173,7 +182,7 @@ public class StudioAdmin {
         }
         return categories.findAllByOrderBySortOrderAscIdAsc().stream()
                 .map(cat -> new AdminCategory(cat.getId(), cat.getSlug(), cat.getName(), cat.getSortOrder(),
-                        classNames.getOrDefault(cat.getId(), List.of())))
+                        classNames.getOrDefault(cat.getId(), List.of()), cat.getNameEs()))
                 .toList();
     }
 
@@ -187,7 +196,9 @@ public class StudioAdmin {
                     "A category with the id \"" + slug + "\" already exists. Pick another name or id.");
         }
         int sortOrder = form.sortOrder() != null ? form.sortOrder() : categories.maxSortOrder() + 1;
-        categories.save(new ClassCategory(slug, form.name().trim(), sortOrder));
+        ClassCategory added = new ClassCategory(slug, form.name().trim(), sortOrder);
+        added.setNameEs(form.nameEs());
+        categories.save(added);
         log.info("ADMIN <{}> added category '{}' ({})", adminEmail, form.name().trim(), slug);
         return listCategories();
     }
@@ -196,6 +207,7 @@ public class StudioAdmin {
     public List<AdminCategory> updateCategory(long id, CategoryForm form, String adminEmail) {
         ClassCategory cat = categoryById(id);
         cat.setName(form.name().trim());
+        cat.setNameEs(form.nameEs());
         if (form.sortOrder() != null) {
             cat.setSortOrder(form.sortOrder());
         }
@@ -344,6 +356,6 @@ public class StudioAdmin {
         return new AdminClass(c.getId(), c.getSlug(), c.getName(), c.getCategory().getId(), c.getCategory().getName(),
                 c.getDescription(), c.getLevel(), c.getDurationMin(), c.getDefaultCapacity(), c.getPrice(),
                 c.getPrice4Classes(), c.isActive(),
-                c.getSortOrder(), slots);
+                c.getSortOrder(), slots, c.getNameEs(), c.getDescriptionEs(), c.getLevelEs());
     }
 }

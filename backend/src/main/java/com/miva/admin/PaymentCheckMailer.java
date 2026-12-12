@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 
 import com.miva.domain.PaymentStatus;
 import com.miva.mail.CancellationPolicy;
+import com.miva.mail.EmailLayout;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -76,7 +77,7 @@ public class PaymentCheckMailer {
     MimeMessage message(JavaMailSender sender, String name, String email, PaymentStatus status, List<CheckedDate> dates)
             throws MessagingException {
         MimeMessage message = sender.createMimeMessage();
-        MimeMessageHelper mail = new MimeMessageHelper(message, false, "UTF-8");
+        MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8");
         mail.setTo(email);
         if (!from.isEmpty()) {
             mail.setFrom(from);
@@ -111,7 +112,31 @@ public class PaymentCheckMailer {
 
                 MIVA LIFE
                 """.formatted(oneLine(name), total == null ? "the amount due" : total, lines(dates));
-        mail.setText(body + CancellationPolicy.TEXT);
+        String who = EmailLayout.escape(oneLine(name));
+        String html = paid
+                ? EmailLayout.page("Your payment is verified",
+                        EmailLayout.p("Hi " + who + ",")
+                                + EmailLayout.box("<strong>Good news:</strong> the studio verified your payment"
+                                        + (total == null ? "" : " of <strong>" + total + "</strong>")
+                                        + " for the classes below. You're all set.", EmailLayout.Tone.OK)
+                                + EmailLayout.columns(lines(dates))
+                                + EmailLayout.p("See you at the studio. Please arrive 10 minutes early.")
+                                + EmailLayout.signature())
+                : EmailLayout.page("We could not verify your payment",
+                        EmailLayout.p("Hi " + who + ",")
+                                + EmailLayout.box("We could not verify your payment for the classes below, so your "
+                                        + "spots are <strong>not confirmed yet</strong>.", EmailLayout.Tone.WARNING)
+                                + EmailLayout.p("Please pay <strong>" + (total == null ? "the amount due" : total)
+                                        + "</strong> before your first class:")
+                                + "<ul style=\"margin: 0 0 16px; padding-left: 22px;\">"
+                                + "<li>at the studio, or</li>"
+                                + "<li>through Zelle to MIVA LIFE LLC (identifier <strong>MIVALIFE</strong>), "
+                                + "with your name in the memo.</li></ul>"
+                                + EmailLayout.columns(lines(dates))
+                                + EmailLayout.p("If you already paid, reply to this email with your receipt and "
+                                        + "we'll check it again.")
+                                + EmailLayout.signature());
+        mail.setText(body + CancellationPolicy.TEXT, html);
         return message;
     }
 
