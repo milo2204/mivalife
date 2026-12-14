@@ -615,3 +615,112 @@ body {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ---------- Users page (UsersPanel, RolesPanel) ---------- */
+.users-table td {
+  vertical-align: top;
+}
+.users-table__off td {
+  opacity: 0.6;
+}
+.users-table__tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--beige);
+  color: var(--olive-dark);
+  font-size: 0.75rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.users-table__tag--off {
+  background: rgba(179, 38, 30, 0.1);
+  color: var(--error-on-light);
+}
+.users-type {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.users-type legend {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+.users-type__option {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 8px !important;
+  padding: 10px 12px;
+  border: 1px solid rgba(37, 42, 22, 0.25);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+.users-type__option > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+.users-type__option--on {
+  border-color: var(--olive);
+  box-shadow: 0 0 0 1px var(--olive);
+}
+.users-type__note,
+.users-role-summary {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.users-enabled {
+  align-self: end;
+}
+@media (max-width: 760px) {
+  .users-type {
+    grid-template-columns: 1fr;
+  }
+}
+
+.roles-table td {
+  vertical-align: top;
+}
+.roles-table__permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.roles-table__permissions code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--beige);
+  font-size: 0.78rem;
+}
+.roles-table__permissions code.roles-table__inherited {
+  opacity: 0.55;
+}
+.roles-table__legend {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+}
+.roles-permissions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.roles-permissions legend {
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+.roles-permissions__item {
+  align-items: flex-start !important;
+  font-size: 0.88rem;
+}
+.roles-permissions__item code {
+  font-size: 0.8rem;
+}

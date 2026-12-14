@@ -184,6 +184,20 @@ Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) t
   server enforces it) and frees the spot; a student left with no classes drops off the list but their
   record stays. On the student's row it deletes the student (name, email, phone) and every registration of
   theirs; contact-form messages and a sign-in account linked to them stay, unlinked.
+- **admins only:** manage who can sign in on **Users** (`/admin.html#users`, `users.manage`, migration V13):
+  - **Users**: add a user (name, email, password of 12+ characters, type, role), edit them (an empty
+    password keeps the old one; untick **Can sign in** to stop them for a while) or delete them.
+    The **type** says who they are: *Staff*; *Instructor*, linked to an instructor record (pick one or
+    make a new one from the name and email); *Student*, linked to the registered student with the same
+    email (made if missing). Deleting a user keeps their student or instructor record.
+  - **Roles**: the built-in ADMIN, INSTRUCTOR and STUDENT are shown but can't change. **Add role** makes
+    your own (e.g. "Front desk"): tick its permissions and, optionally, a role whose permissions it
+    also gets. A role can be deleted once no user has it and no role inherits from it.
+  - Safety: you can't delete or disable yourself, or make a change that takes away your own
+    `users.manage`, so an admin always remains. Changes apply to signed-in people on their next click
+    (a deleted or disabled user is signed out). Logged: `journalctl -u miva | grep USERS`.
+  - API: `com.miva.admin.UserAdminController` (`/api/admin/users`, `/api/admin/roles`,
+    `/api/admin/user-options`).
 
 The page only talks to the admin API under `/api/admin/**` (`com.miva.admin.AdminController`).
 Every call needs a signed-in user whose role grants the right permission. Roles inherit: ADMIN gets

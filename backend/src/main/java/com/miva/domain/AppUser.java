@@ -4,6 +4,8 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -49,6 +51,11 @@ public class AppUser {
     @JoinColumn(name = "instructor_id")
     private Instructor instructor;
 
+    /** Staff, instructor or student (V13); the role decides permissions */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "user_type", nullable = false, length = 20)
+    private UserType type = UserType.STAFF;
+
     @Column(nullable = false)
     private boolean enabled = true;
 
@@ -77,10 +84,15 @@ public class AppUser {
     public Role getRole() { return role; }
     public Student getStudent() { return student; }
     public Instructor getInstructor() { return instructor; }
+    public UserType getType() { return type; }
     public boolean isEnabled() { return enabled; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getLastLoginAt() { return lastLoginAt; }
 
+    public void setEmail(String email) { this.email = email; }
+    public void setFirstName(String firstName) { this.firstName = firstName; }
+    public void setLastName(String lastName) { this.lastName = lastName; }
+    public void setType(UserType type) { this.type = type; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public void setRole(Role role) { this.role = role; }
     public void setStudent(Student student) { this.student = student; }

@@ -23,7 +23,8 @@ import com.miva.domain.RoleRepository;
 @Component
 public class AdminBootstrap implements ApplicationRunner {
 
-    static final int MIN_PASSWORD_LENGTH = 12;
+    /** Shortest password accepted, here and on the admin page's Users page (UserAdmin) */
+    public static final int MIN_PASSWORD_LENGTH = 12;
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
 

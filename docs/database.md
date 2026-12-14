@@ -642,7 +642,8 @@ STUDENT                     classes.view, registrations.create
 
 | Table.column | Type | Notes |
 |---|---|---|
-| `role.name` | VARCHAR(30) | Unique: `STUDENT`, `INSTRUCTOR`, `ADMIN` |
+| `role.name` | VARCHAR(30) | Unique whatever the letter case: `STUDENT`, `INSTRUCTOR`, `ADMIN`, plus roles added on the admin page |
+| `role.built_in` | BOOLEAN | `TRUE` for the three starting roles: the admin page can't change or delete them (V13) |
 | `role.parent_role_id` | BIGINT | The role this one inherits from; NULL = none. Can't point to itself |
 | `permission.code` | VARCHAR(60) | Unique, e.g. `classes.manage` |
 | `role_permission` | (role_id, permission_id) | A permission given directly to a role |
@@ -672,7 +673,8 @@ INSERT INTO role_permission (role_id, permission_id)
 VALUES ((SELECT id FROM role WHERE name = 'INSTRUCTOR'), (SELECT id FROM permission WHERE code = 'reports.view'));
 ```
 
-Signed-in users keep the permissions they had at sign-in until they sign out or their session ends.
+Roles can also be added and edited on the admin page's **Users** page (`/admin.html#users`). Changes
+(there or in SQL) apply to signed-in users on their next request: the app reloads the user each time.
 
 ---
 
@@ -690,12 +692,14 @@ whatever the letter case.
 | `role_id` | BIGINT | yes | | Points to `role.id` |
 | `student_id` | BIGINT | no | | The `student` this account belongs to, if any (one account each) |
 | `instructor_id` | BIGINT | no | | The `instructor` this account belongs to, if any (one account each) |
+| `user_type` | VARCHAR(20) | yes | `STAFF` | Who they are: `STAFF`, `INSTRUCTOR` (with `instructor_id`) or `STUDENT` (with `student_id`). The role decides permissions (V13) |
 | `enabled` | BOOLEAN | yes | `TRUE` | `FALSE` = can't sign in |
 | `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | |
 | `last_login_at` | TIMESTAMP WITH TIME ZONE | no | | Set at each sign-in |
 
 The first admin is created by the app at startup from `MIVA_ADMIN_EMAIL` and `MIVA_ADMIN_PASSWORD`
-(see the README, "Admin page"). There is no page to add users yet; use SQL:
+(see the README, "Admin page"). Add, edit and delete the others on the admin page's **Users** page, or
+with SQL:
 
 ```sql
 -- Read: who can sign in

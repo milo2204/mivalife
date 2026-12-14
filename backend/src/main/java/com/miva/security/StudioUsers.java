@@ -3,6 +3,7 @@ package com.miva.security;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -31,6 +32,14 @@ public class StudioUsers implements UserDetailsService {
         AppUser user = users.findByEmailIgnoreCase(email.trim())
                 .orElseThrow(() -> new UsernameNotFoundException("No user with that email"));
         return toStudioUser(user);
+    }
+
+    /**
+     * The user as they are now (role, permissions, enabled), for a session that signed in earlier;
+     * empty when the account was deleted. See SessionUserRefresh.
+     */
+    public Optional<StudioUser> reload(long userId) {
+        return users.findById(userId).map(StudioUsers::toStudioUser);
     }
 
     @Transactional
