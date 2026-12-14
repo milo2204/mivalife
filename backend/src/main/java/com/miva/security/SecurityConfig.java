@@ -14,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 
@@ -32,7 +33,8 @@ import org.springframework.security.web.context.SecurityContextRepository;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contexts) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contexts, StudioUsers users)
+            throws Exception {
         http
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/admin/**").authenticated()
@@ -43,6 +45,8 @@ public class SecurityConfig {
                                 "/api/reschedule", "/api/reschedule/lookup",
                                 "/actuator/**"))
                 .securityContext(c -> c.securityContextRepository(contexts))
+                // Role changes, disabling and deleting on the Users page apply to signed-in sessions at once
+                .addFilterAfter(new SessionUserRefresh(users), SecurityContextHolderFilter.class)
                 // An API, not pages: answer 401 instead of redirecting to a login page
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .formLogin(AbstractHttpConfigurer::disable)

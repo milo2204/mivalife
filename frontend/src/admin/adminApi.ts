@@ -4,6 +4,8 @@ import type {
   AdminCategory,
   AdminClass,
   AdminOptions,
+  AdminRole,
+  AdminUser,
   BookingsDeleted,
   CategoryForm,
   ClassForm,
@@ -12,8 +14,11 @@ import type {
   PaymentResult,
   PaymentStatus,
   RegisteredStudent,
+  RoleForm,
   SessionInfo,
   SlotForm,
+  UserForm,
+  UserOptions,
 } from "./adminTypes";
 
 // The admin page's calls. Sign-in lives in an HTTP-only session cookie the browser sends by itself.
@@ -102,3 +107,15 @@ export const getStudents = () => call<RegisteredStudent[]>("/api/admin/students"
 /** Paid (VERIFIED) or Not paid (NOT_VERIFIED) emails the student; PENDING (undo) sends nothing. Admins only. */
 export const markPayment = (studentId: number, status: PaymentStatus, bookingIds: number[]) =>
   call<PaymentResult>(`/api/admin/students/${studentId}/payment`, "POST", { status, bookingIds });
+
+// Users page (users.manage)
+export const getUsers = () => call<AdminUser[]>("/api/admin/users");
+export const addUser = (form: UserForm) => call<AdminUser[]>("/api/admin/users", "POST", form);
+export const updateUser = (id: number, form: UserForm) => call<AdminUser[]>(`/api/admin/users/${id}`, "PUT", form);
+export const deleteUser = (id: number) => call<AdminUser[]>(`/api/admin/users/${id}`, "DELETE");
+export const getRoles = () => call<AdminRole[]>("/api/admin/roles");
+export const addRole = (form: RoleForm) => call<AdminRole[]>("/api/admin/roles", "POST", form);
+export const updateRole = (id: number, form: RoleForm) => call<AdminRole[]>(`/api/admin/roles/${id}`, "PUT", form);
+/** Only a custom role nobody has (and no role inherits from) can be deleted. */
+export const deleteRole = (id: number) => call<AdminRole[]>(`/api/admin/roles/${id}`, "DELETE");
+export const getUserOptions = () => call<UserOptions>("/api/admin/user-options");

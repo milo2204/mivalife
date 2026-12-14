@@ -7,14 +7,16 @@ import MonthsPanel from "./MonthsPanel";
 import ClassesPanel from "./ClassesPanel";
 import CategoriesPanel from "./CategoriesPanel";
 import StudentsPanel from "./StudentsPanel";
+import UsersPanel from "./UsersPanel";
 
 /**
- * The admin page's pages: managing the studio, the class categories (/admin.html#categories) or the
- * registered students (/admin.html#students).
+ * The admin page's pages: managing the studio, the class categories (/admin.html#categories), the
+ * registered students (/admin.html#students) or the users and roles (/admin.html#users).
  */
-type View = "studio" | "categories" | "students";
+type View = "studio" | "categories" | "students" | "users";
 
 function viewFromHash(): View {
+  if (window.location.hash === "#users") return "users";
   if (window.location.hash === "#students") return "students";
   if (window.location.hash === "#categories") return "categories";
   return "studio";
@@ -78,13 +80,16 @@ export default function AdminApp() {
   const canManageClasses = can(PERMISSIONS.classes);
   const canManageMonths = can(PERMISSIONS.months);
   const canSeeStudents = can(PERMISSIONS.registrations);
+  const canManageUsers = can(PERMISSIONS.users);
   // Each page needs its permission; otherwise the studio page shows
   const shown: View =
-    view === "students" && canSeeStudents
-      ? "students"
-      : view === "categories" && canManageClasses
-        ? "categories"
-        : "studio";
+    view === "users" && canManageUsers
+      ? "users"
+      : view === "students" && canSeeStudents
+        ? "students"
+        : view === "categories" && canManageClasses
+          ? "categories"
+          : "studio";
 
   return (
     <div className="admin">
@@ -107,7 +112,7 @@ export default function AdminApp() {
         </div>
       </header>
 
-      {(canSeeStudents || canManageClasses) && (
+      {(canSeeStudents || canManageClasses || canManageUsers) && (
         <nav className="admin-nav" aria-label="Admin pages">
           <div className="admin-nav__inner">
             <a href="#" aria-current={shown === "studio" ? "page" : undefined}>
@@ -123,12 +128,18 @@ export default function AdminApp() {
                 Registered students
               </a>
             )}
+            {canManageUsers && (
+              <a href="#users" aria-current={shown === "users" ? "page" : undefined}>
+                Users
+              </a>
+            )}
           </div>
         </nav>
       )}
 
       <main className="admin-main">
         {shown === "categories" && <CategoriesPanel onError={onError} />}
+        {shown === "users" && <UsersPanel me={user} onError={onError} />}
         {shown === "students" && <StudentsPanel
             canMarkPayments={can(PERMISSIONS.payments)}
             canDelete={can(PERMISSIONS.deleteRegistrations)}

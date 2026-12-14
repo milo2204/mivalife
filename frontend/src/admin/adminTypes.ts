@@ -151,6 +151,7 @@ export const PERMISSIONS = {
   registrations: "registrations.view",
   payments: "payments.verify",
   deleteRegistrations: "registrations.delete",
+  users: "users.manage",
 } as const;
 
 /** backend: com.miva.admin.BookingsDeleted */
@@ -217,3 +218,81 @@ export interface PaymentResult {
   /** an email is on its way to the student */
   emailed: boolean;
 }
+
+/** backend: com.miva.domain.UserType. Who the person is; the role decides what they may do. */
+export type UserType = "STAFF" | "INSTRUCTOR" | "STUDENT";
+
+export const USER_TYPES: { value: UserType; label: string; hint: string }[] = [
+  { value: "STAFF", label: "Staff", hint: "Works at the studio" },
+  { value: "INSTRUCTOR", label: "Instructor", hint: "Teaches; linked to an instructor record" },
+  { value: "STUDENT", label: "Student", hint: "Takes classes; linked to the student with the same email" },
+];
+
+/** backend: com.miva.admin.AdminUser */
+export interface AdminUser {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  type: UserType;
+  roleId: number;
+  roleName: string;
+  /** false = can't sign in */
+  enabled: boolean;
+  instructorId: number | null;
+  instructorName: string | null;
+  studentId: number | null;
+  /** ISO times; lastLoginAt null = never signed in */
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+/** backend: com.miva.admin.UserForm (POST /api/admin/users, PUT /api/admin/users/{id}) */
+export interface UserForm {
+  email: string;
+  firstName: string;
+  lastName: string;
+  type: UserType;
+  roleId: number;
+  /** type INSTRUCTOR: the instructor record; null = a new one from the name and email */
+  instructorId: number | null;
+  /** required when adding (12+ characters); "" when editing = keep it */
+  password: string;
+  enabled: boolean;
+}
+
+/** backend: com.miva.admin.AdminRole */
+export interface AdminRole {
+  id: number;
+  name: string;
+  description: string | null;
+  /** ADMIN, INSTRUCTOR, STUDENT: can't be changed or deleted */
+  builtIn: boolean;
+  /** the role whose permissions it also gets */
+  parentId: number | null;
+  parentName: string | null;
+  /** given to this role itself */
+  permissions: string[];
+  /** its own plus inherited ones */
+  allPermissions: string[];
+  /** how many users have it */
+  users: number;
+}
+
+/** backend: com.miva.admin.RoleForm (POST /api/admin/roles, PUT /api/admin/roles/{id}) */
+export interface RoleForm {
+  name: string;
+  description: string;
+  parentId: number | null;
+  permissions: string[];
+}
+
+/** backend: com.miva.admin.UserOptions */
+export interface UserOptions {
+  permissions: { code: string; description: string }[];
+  /** userId: the user already linked to this instructor, or null */
+  instructors: { id: number; name: string; email: string | null; active: boolean; userId: number | null }[];
+}
+
+/** Shortest password (backend: AdminBootstrap.MIN_PASSWORD_LENGTH) */
+export const MIN_PASSWORD_LENGTH = 12;

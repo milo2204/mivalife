@@ -40,6 +40,10 @@ public class Role {
     @Column(length = 200)
     private String description;
 
+    /** ADMIN, INSTRUCTOR, STUDENT: can't be renamed, changed or deleted on the admin page (V13) */
+    @Column(name = "built_in", nullable = false)
+    private boolean builtIn;
+
     /** The role whose permissions this one inherits (null = none) */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_role_id")
@@ -82,9 +86,11 @@ public class Role {
     public Long getId() { return id; }
     public String getName() { return name; }
     public String getDescription() { return description; }
+    public boolean isBuiltIn() { return builtIn; }
     public Role getParent() { return parent; }
     public Set<Permission> getPermissions() { return permissions; }
 
+    public void setName(String name) { this.name = name; }
     public void setDescription(String description) { this.description = description; }
     public void setParent(Role parent) { this.parent = parent; }
 }
