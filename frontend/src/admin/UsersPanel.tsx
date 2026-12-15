@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { addUser, deleteUser, getRoles, getUserOptions, getUsers, updateUser } from "./adminApi";
+import { addUser, deleteUser, getRoles, getUserOptions, getUsers, sendPasswordLink, updateUser } from "./adminApi";
 import {
+  MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   USER_TYPES,
   type AdminRole,
@@ -37,6 +38,8 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
   const [deleting, setDeleting] = useState<AdminUser | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** user id whose password link is being sent */
+  const [sendingLink, setSendingLink] = useState<number | null>(null);
 
   const load = useCallback(() => {
     Promise.all([getUsers(), getRoles(), getUserOptions()])
@@ -75,7 +78,30 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
     }
   }
 
+  async function sendLink(u: AdminUser) {
+    setSendingLink(u.id);
+    setNotice(null);
+    try {
+      await sendPasswordLink(u.id);
+      setError(null);
+      setNotice(
+        `Sent the reset password email to ${u.email}. The link works once, for 15 minutes; ` +
+          "their current password keeps working until they use it.",
+      );
+    } catch (e) {
+      setError(onError(e));
+    } finally {
+      setSendingLink(null);
+    }
+  }
+
   const ready = users && roles && options;
+  /** after adding someone: mention the email they're getting */
+  const welcome = (form: UserForm) =>
+    `Added ${form.firstName.trim()} ${form.lastName.trim()}.` +
+    (options?.emailOn
+      ? ` We emailed ${form.email.trim()} a link to set their password (it works for 15 minutes).`
+      : " No email was sent: email isn't set up on the server.");
 
   return (
     <>
@@ -104,6 +130,12 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
 
         {error && <p className="notice notice--error">{error}</p>}
         {notice && <p className="notice notice--ok">{notice}</p>}
+        {options && !options.emailOn && (
+          <p className="notice notice--error">
+            Email isn't set up on the server (SPRING_MAIL_HOST), so new users don't get the link to set their
+            password, and Reset Password can't send its email. Give them a password yourself (Edit).
+          </p>
+        )}
         {!ready && !error && <p className="muted">Loading…</p>}
 
         {ready && editing?.kind === "new" && (
@@ -112,7 +144,8 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
             <UserEditor
               roles={roles}
               options={options}
-              onSave={(form) => save(() => addUser(form), `Added ${form.firstName.trim()} ${form.lastName.trim()}.`)}
+              emailOn={options.emailOn}
+              onSave={(form) => save(() => addUser(form), welcome(form))}
               onCancel={() => setEditing(null)}
             />
           </div>
@@ -177,6 +210,20 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
                       >
                         Edit
                       </button>
+                      {/* Emails a reset link (15 minutes); their current password keeps working until they use it */}
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--small"
+                        disabled={sendingLink !== null || !options.emailOn}
+                        title={
+                          options.emailOn
+                            ? `Email ${u.email} a link to choose a new password (works once, for 15 minutes)`
+                            : "Email isn't set up on the server, so no reset email can be sent"
+                        }
+                        onClick={() => void sendLink(u)}
+                      >
+                        {sendingLink === u.id ? "Sending…" : "Reset Password"}
+                      </button>
                       <button
                         type="button"
                         className="btn btn--ghost btn--small btn--ghost-danger"
@@ -224,6 +271,8 @@ interface UserEditorProps {
   initial?: AdminUser;
   /** editing your own account: no disabling, and keep a role with users.manage */
   isMe?: boolean;
+  /** adding: the user gets an email to set their password, so the password field is optional */
+  emailOn?: boolean;
   roles: AdminRole[];
   options: UserOptions;
   onSave: (form: UserForm) => Promise<void>;
@@ -231,7 +280,7 @@ interface UserEditorProps {
 }
 
 /** Form to add a user or edit one. */
-function UserEditor({ initial, isMe = false, roles, options, onSave, onCancel }: UserEditorProps) {
+function UserEditor({ initial, isMe = false, emailOn = false, roles, options, onSave, onCancel }: UserEditorProps) {
   const defaultRole = roles.find((r) => r.name === "STUDENT") ?? roles[0];
   const [form, setForm] = useState<UserForm>(() => ({
     email: initial?.email ?? "",
@@ -304,16 +353,22 @@ function UserEditor({ initial, isMe = false, roles, options, onSave, onCancel }:
         <span>
           {initial ? "New password" : "Password"}{" "}
           <span className="muted">
-            ({initial ? "empty = keep it; " : ""}at least {MIN_PASSWORD_LENGTH} characters)
+            (
+            {initial
+              ? "empty = keep it; "
+              : emailOn
+                ? "optional: they get an email to choose their own; "
+                : ""}
+            at least {MIN_PASSWORD_LENGTH} characters)
           </span>
         </span>
         <input
           type="password"
           value={form.password}
           onChange={(e) => set("password", e.target.value)}
-          required={!initial}
-          minLength={initial && form.password === "" ? undefined : MIN_PASSWORD_LENGTH}
-          maxLength={200}
+          required={!initial && !emailOn}
+          minLength={form.password === "" ? undefined : MIN_PASSWORD_LENGTH}
+          maxLength={MAX_PASSWORD_LENGTH}
           autoComplete="new-password"
         />
       </label>

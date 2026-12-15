@@ -69,7 +69,7 @@ class MivaApplicationTests {
     void contactFormSavesAnInquiry() {
         long before = inquiries.count();
 
-        inquiryController.create(new Inquiry("Ana", "ana@example.com", " ", "Bachata", "Is bachata OK for beginners?"));
+        inquiryController.create(new Inquiry("Ana", "ana@example.com", " ", "Bachata", "Is bachata OK for beginners?", true));
 
         assertThat(inquiries.count()).isEqualTo(before + 1);
     }

@@ -21,6 +21,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
+import com.miva.privacy.Masked;
 import com.miva.domain.PaymentMethod;
 import com.miva.mail.CancellationPolicy;
 import com.miva.mail.EmailLayout;
@@ -75,7 +76,7 @@ public class RegistrationMailer {
         if (result.paymentMethod() == PaymentMethod.IN_PERSON && !studio.isEmpty()) {
             send(sender, "in-person registration email to " + studio, () -> studioInPersonMessage(sender, result, student));
         }
-        send(sender, "confirmation email to " + student.email(), () -> studentMessage(sender, result, student));
+        send(sender, "confirmation email to " + Masked.email(student.email()), () -> studentMessage(sender, result, student));
     }
 
     private interface Build {
@@ -126,6 +127,7 @@ public class RegistrationMailer {
                         + EmailLayout.note("Reply to this email to answer " + html(student.name()) + " directly."));
         mail.setText(plain, html);
         mail.addAttachment(receipt.fileName(), new ByteArrayResource(receipt.data()), receipt.contentType());
+        EmailLayout.addLogo(mail);
         return message;
     }
 
@@ -168,6 +170,7 @@ public class RegistrationMailer {
                 Reply to this email to answer %s directly.
                 """.formatted(student.name(), student.name(), student.email(), phone,
                 toCollect, summary(result), IN_PERSON_REMINDER, student.name()) + CancellationPolicy.TEXT, html);
+        EmailLayout.addLogo(mail);
         return message;
     }
 
@@ -226,6 +229,7 @@ public class RegistrationMailer {
                         + EmailLayout.p(html(closing))
                         + EmailLayout.signature());
         mail.setText(plain, html);
+        EmailLayout.addLogo(mail);
         return message;
     }
 

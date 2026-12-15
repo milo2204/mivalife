@@ -25,6 +25,19 @@ public class AdminBootstrap implements ApplicationRunner {
 
     /** Shortest password accepted, here and on the admin page's Users page (UserAdmin) */
     public static final int MIN_PASSWORD_LENGTH = 12;
+    /** Longest password bcrypt takes, in UTF-8 bytes (72 letters; fewer with accents or emoji) */
+    public static final int MAX_PASSWORD_BYTES = 72;
+
+    /** What's wrong with a new password, or null when it's fine. Used everywhere a password is set. */
+    public static String passwordProblem(String password) {
+        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+            return "The password needs at least " + MIN_PASSWORD_LENGTH + " characters.";
+        }
+        if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            return "The password can be at most " + MAX_PASSWORD_BYTES + " characters long.";
+        }
+        return null;
+    }
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
 

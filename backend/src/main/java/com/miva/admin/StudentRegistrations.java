@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.miva.privacy.Masked;
 import com.miva.domain.AppUser;
 import com.miva.domain.AppUserRepository;
 import com.miva.domain.Booking;
@@ -176,7 +177,7 @@ public class StudentRegistrations {
         students.unlinkInquiries(studentId);
         students.unlinkUser(studentId);
         students.deleteRow(studentId);
-        log.info("ADMIN <{}> deleted student {} <{}> and {} booking(s)", adminEmail, studentId, email, deleted);
+        log.info("ADMIN <{}> deleted student {} <{}> and {} booking(s)", adminEmail, studentId, Masked.email(email), deleted);
         return new BookingsDeleted(deleted, null);
     }
 

@@ -7,6 +7,14 @@
      footer ................ dark olive
    ================================================================ */
 
+/* Fonts served by this website, not by Google: visitors' browsers never contact Google (GDPR).
+   Same weights the pages used to load from Google Fonts. Every page imports this file. */
+@import "@fontsource/fraunces/500.css";
+@import "@fontsource/fraunces/700.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+
 :root {
   /* Brand palette */
   --olive-dark: #252a16;
@@ -805,6 +813,27 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
+}
+/* "I have read the privacy policy" (PrivacyConsent): box on the left, text wrapping beside it */
+.form label.consent {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.form .consent input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--olive-dark);
+}
+.consent a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .notice {

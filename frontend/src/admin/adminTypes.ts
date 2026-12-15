@@ -152,6 +152,7 @@ export const PERMISSIONS = {
   payments: "payments.verify",
   deleteRegistrations: "registrations.delete",
   users: "users.manage",
+  privacy: "privacy.manage",
 } as const;
 
 /** backend: com.miva.admin.BookingsDeleted */
@@ -256,7 +257,7 @@ export interface UserForm {
   roleId: number;
   /** type INSTRUCTOR: the instructor record; null = a new one from the name and email */
   instructorId: number | null;
-  /** required when adding (12+ characters); "" when editing = keep it */
+  /** optional (12+ characters): adding with "" = the user chooses it from the emailed link; editing with "" = keep it */
   password: string;
   enabled: boolean;
 }
@@ -289,6 +290,8 @@ export interface RoleForm {
 
 /** backend: com.miva.admin.UserOptions */
 export interface UserOptions {
+  /** false = no SMTP server set: "set your password" emails don't go out */
+  emailOn: boolean;
   permissions: { code: string; description: string }[];
   /** userId: the user already linked to this instructor, or null */
   instructors: { id: number; name: string; email: string | null; active: boolean; userId: number | null }[];
@@ -296,3 +299,72 @@ export interface UserOptions {
 
 /** Shortest password (backend: AdminBootstrap.MIN_PASSWORD_LENGTH) */
 export const MIN_PASSWORD_LENGTH = 12;
+/** Longest password (bcrypt: 72 bytes; backend AdminBootstrap.MAX_PASSWORD_BYTES) */
+export const MAX_PASSWORD_LENGTH = 72;
+
+/** backend: com.miva.privacy.PersonData: everything stored about one person (Privacy page, GDPR access). */
+export interface PersonData {
+  email: string;
+  exportedAt: string;
+  student: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string | null;
+    dateOfBirth: string | null;
+    emergencyContactName: string | null;
+    emergencyContactPhone: string | null;
+    waiverSignedAt: string | null;
+    marketingOptIn: boolean;
+    notes: string | null;
+    createdAt: string;
+    privacyAcceptedAt: string | null;
+    privacyVersion: string | null;
+  } | null;
+  /** most recent first */
+  bookings: {
+    id: number;
+    className: string;
+    classStartsAt: string;
+    status: string;
+    bookedAt: string;
+    cancelledAt: string | null;
+    price: number | null;
+    paymentMethod: string | null;
+    paymentStatus: string | null;
+  }[];
+  /** contact-form messages, newest first */
+  messages: {
+    id: number;
+    sentAt: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    interestedIn: string | null;
+    message: string;
+    status: string;
+    privacyAcceptedAt: string | null;
+    privacyVersion: string | null;
+  }[];
+  account: {
+    id: number;
+    email: string;
+    firstName: string;
+    lastName: string;
+    type: string;
+    role: string;
+    enabled: boolean;
+    createdAt: string;
+    lastSignInAt: string | null;
+  } | null;
+}
+
+/** backend: com.miva.privacy.Erased: what erasing a person did. */
+export interface Erased {
+  student: boolean;
+  bookingsKept: number;
+  upcomingCancelled: number;
+  messagesDeleted: number;
+  accountDeleted: boolean;
+}

@@ -12,7 +12,8 @@ import jakarta.validation.constraints.Size;
  *
  * @param instructorId type INSTRUCTOR: the instructor record to link; null = a new one made from the
  *                     user's name and email (or the instructor that already has that email)
- * @param password     required when adding (at least 12 characters); when editing, empty = keep it
+ * @param password     optional (at least 12 characters): when adding, empty = the user chooses it from the
+ *                     emailed link (sent either way); when editing, empty = keep it
  * @param enabled      false = can't sign in; null = true
  */
 public record UserForm(@NotBlank @Email @Size(max = 200) String email,

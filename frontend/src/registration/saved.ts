@@ -20,6 +20,8 @@ export interface PendingRegistration {
   lastName: string;
   email: string;
   phone: string;
+  /** ticked "I have read the privacy policy" in the Register form (missing in tabs opened before it existed) */
+  privacyAccepted?: boolean;
 }
 
 export interface SavedRegistration {

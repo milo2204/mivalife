@@ -1,0 +1,58 @@
+/* privacy.html: the privacy policy. Layout and headings come from faq.css (.faq, .faq__head, .faq__topic). */
+
+.privacy__updated {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+
+.privacy p,
+.privacy li {
+  line-height: 1.65;
+}
+.privacy ul {
+  margin: 0 0 14px;
+  padding-left: 1.3em;
+}
+.privacy li + li {
+  margin-top: 6px;
+}
+.privacy a {
+  color: var(--olive);
+  font-weight: 500;
+}
+
+/* What we keep and for how long: two columns on wide screens, stacked on phones */
+.privacy__table {
+  width: 100%;
+  margin: 8px 0 16px;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.privacy__table th,
+.privacy__table td {
+  padding: 10px 12px 10px 0;
+  border-bottom: 1px solid rgba(37, 42, 22, 0.15);
+  text-align: left;
+  vertical-align: top;
+}
+.privacy__table th {
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  .privacy__table thead {
+    display: none;
+  }
+  .privacy__table tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(37, 42, 22, 0.15);
+  }
+  .privacy__table td {
+    display: block;
+    padding: 2px 0;
+    border: 0;
+  }
+  .privacy__table td:first-child {
+    font-weight: 600;
+  }
+}

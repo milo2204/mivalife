@@ -170,7 +170,7 @@ class AdminApiTest {
         registrations.register("bachata", new Registration(
                 List.of(new ClassPick(dates.get(0).scheduleId(), dates.get(0).date()),
                         new ClassPick(dates.get(1).scheduleId(), dates.get(1).date())),
-                "Ana", "Lopez", "ana.pay@example.com", null, false, PaymentMethod.IN_PERSON));
+                "Ana", "Lopez", "ana.pay@example.com", null, false, PaymentMethod.IN_PERSON, true));
         Long anaId = studentRepository.findByEmailIgnoreCase("ana.pay@example.com").orElseThrow().getId();
         return bookingRepository.findByStudentIdOrderByBookedAtDesc(anaId).stream()
                 .sorted(Comparator.comparing(b -> b.getSession().getStartsAt()))
@@ -334,7 +334,7 @@ class AdminApiTest {
         registrations.register("bachata", new Registration(
                 List.of(new ClassPick(dates.get(0).scheduleId(), dates.get(0).date()),
                         new ClassPick(dates.get(1).scheduleId(), dates.get(1).date())),
-                "Ana", "Lopez", "ana.admin@example.com", "407-555-0100", false, PaymentMethod.IN_PERSON));
+                "Ana", "Lopez", "ana.admin@example.com", "407-555-0100", false, PaymentMethod.IN_PERSON, true));
         MockHttpSession session = signIn("boss@example.com");
 
         mvc.perform(get("/api/admin/students").session(session))
@@ -359,7 +359,7 @@ class AdminApiTest {
         // Free first class + a bundle of 4
         registrations.register("bachata", new Registration(
                 dates.subList(0, 5).stream().map(d -> new ClassPick(d.scheduleId(), d.date())).toList(),
-                "Ana", "Lopez", "ana.bundle@example.com", null, false, PaymentMethod.IN_PERSON));
+                "Ana", "Lopez", "ana.bundle@example.com", null, false, PaymentMethod.IN_PERSON, true));
         Long anaId = studentRepository.findByEmailIgnoreCase("ana.bundle@example.com").orElseThrow().getId();
         List<Booking> saved = bookingRepository.findByStudentIdOrderByBookedAtDesc(anaId);
         UUID recorded = saved.stream().map(Booking::getBundleId).filter(Objects::nonNull).findFirst().orElseThrow();
@@ -390,7 +390,7 @@ class AdminApiTest {
         // Free first class + a bundle of 4 + 1 at the regular price
         registrations.register("bachata", new Registration(
                 dates.subList(0, 6).stream().map(d -> new ClassPick(d.scheduleId(), d.date())).toList(),
-                "Ana", "Lopez", "ana.whole@example.com", null, false, PaymentMethod.IN_PERSON));
+                "Ana", "Lopez", "ana.whole@example.com", null, false, PaymentMethod.IN_PERSON, true));
         Long anaId = studentRepository.findByEmailIgnoreCase("ana.whole@example.com").orElseThrow().getId();
         List<Booking> ana = bookingRepository.findByStudentIdOrderByBookedAtDesc(anaId).stream()
                 .sorted(Comparator.comparing(b -> b.getSession().getStartsAt())).toList();
@@ -418,7 +418,7 @@ class AdminApiTest {
         // Free first class + a bundle of 4 + 1 at the regular price
         registrations.register("bachata", new Registration(
                 dates.subList(0, 6).stream().map(d -> new ClassPick(d.scheduleId(), d.date())).toList(),
-                "Ana", "Lopez", "ana.delete@example.com", null, false, PaymentMethod.IN_PERSON));
+                "Ana", "Lopez", "ana.delete@example.com", null, false, PaymentMethod.IN_PERSON, true));
         Long anaId = studentRepository.findByEmailIgnoreCase("ana.delete@example.com").orElseThrow().getId();
         List<Booking> ana = bookingRepository.findByStudentIdOrderByBookedAtDesc(anaId).stream()
                 .sorted(Comparator.comparing(b -> b.getSession().getStartsAt())).toList();

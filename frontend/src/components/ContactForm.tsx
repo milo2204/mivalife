@@ -3,8 +3,9 @@ import { sendInquiry } from "../api";
 import { useLang } from "../i18n";
 import type { DanceClass, Inquiry } from "../types";
 import Location from "./Location";
+import PrivacyConsent from "./PrivacyConsent";
 
-const EMPTY: Inquiry = { name: "", email: "", phone: "", interestedIn: "", message: "" };
+const EMPTY: Inquiry = { name: "", email: "", phone: "", interestedIn: "", message: "", privacyAccepted: false };
 
 /**
  * name@domain.tld: stricter than the browser's type="email", which accepts "ana@gmail" (no dot).
@@ -136,6 +137,11 @@ export default function ContactForm({ classes }: ContactFormProps) {
             {t.contact.message}
             <textarea name="message" rows={4} value={form.message} onChange={update} required maxLength={2000} />
           </label>
+          <PrivacyConsent
+            purpose="contact"
+            checked={form.privacyAccepted}
+            onChange={(privacyAccepted) => setForm({ ...form, privacyAccepted })}
+          />
 
           <div className="form__full form__footer">
             <button type="submit" className="btn" disabled={state.kind === "sending"}>

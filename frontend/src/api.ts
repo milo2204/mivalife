@@ -64,6 +64,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new ApiError(message, response.status, code);
   }
 
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -138,4 +139,27 @@ export function findMyClasses(query: string): Promise<StudentClasses> {
 /** Moves one booked class to another date and time of the same class. */
 export function rescheduleClass(change: RescheduleRequest): Promise<RescheduleResult> {
   return request<RescheduleResult>("/api/reschedule", { method: "POST", body: JSON.stringify(change) });
+}
+
+/** Who an emailed "set your password" link is for. ApiError 410 = expired or already used. */
+export interface PasswordLinkInfo {
+  email: string;
+  firstName: string;
+  /** ISO time the link stops working */
+  expiresAt: string;
+}
+
+export function checkPasswordLink(token: string): Promise<PasswordLinkInfo> {
+  return request<PasswordLinkInfo>("/api/auth/password-link/check", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+/** Sets the password with the emailed link (then the link stops working). */
+export function setPasswordWithLink(token: string, password: string): Promise<void> {
+  return request<void>("/api/auth/password-link", {
+    method: "POST",
+    body: JSON.stringify({ token, password }),
+  });
 }

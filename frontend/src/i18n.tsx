@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { setApiLanguage } from "./api";
 
 /*
- * English / Spanish for the main page (index.html), everything that opens from it, the payment page and the registration page. The EN | ES switch
+ * English / Spanish for the main page (index.html), everything that opens from it, the payment page, the registration page and the privacy policy. The EN | ES switch
  * in the header sets the language; the choice is remembered on the device (localStorage).
  *
  * Text typed in the admin page (class names, descriptions, levels, categories) comes from the server in
@@ -23,7 +23,7 @@ const EN = {
   pageTitle: "MIVA LIFE | Barre & Fitness Classes in Kissimmee, Florida",
   language: { label: "Language", en: "EN", es: "ES", switchTo: "Cambiar a español" },
   nav: { main: "Main", classes: "Classes", about: "About", faq: "FAQ", contact: "Contact Us", footer: "Footer", home: "MIVA LIFE home" },
-  footer: { company: "MIVA Life LLC · Florida" },
+  footer: { company: "MIVA Life LLC · Florida", privacy: "Privacy policy" },
   hero: {
     eyebrow: "MOVEMENT • FITNESS • WELLNESS",
     title: "Move with intention.",
@@ -239,6 +239,13 @@ const EN = {
     zelleConfirm: "The studio will confirm your payment.",
     back: "Back to classes",
   },
+  consent: {
+    read: "I have read the",
+    link: "privacy policy",
+    register: "MIVA LIFE uses my details to manage my registration and contact me about my classes.",
+    contact: "MIVA LIFE uses my details to answer my message.",
+  },
+  privacy: { pageTitle: "Privacy policy | MIVA LIFE" },
   errors: {
     requestFailed: (status: number) => `Request failed (${status})`,
   },
@@ -251,7 +258,7 @@ const ES: Dictionary = {
   pageTitle: "MIVA LIFE | Clases de Barre y Fitness en Kissimmee, Florida",
   language: { label: "Idioma", en: "EN", es: "ES", switchTo: "Switch to English" },
   nav: { main: "Principal", classes: "Clases", about: "Nosotros", faq: "Preguntas", contact: "Contáctanos", footer: "Pie de página", home: "Inicio de MIVA LIFE" },
-  footer: { company: "MIVA Life LLC · Florida" },
+  footer: { company: "MIVA Life LLC · Florida", privacy: "Política de privacidad" },
   hero: {
     eyebrow: "MOVIMIENTO • FITNESS • BIENESTAR",
     title: "Muévete con intención.",
@@ -467,6 +474,13 @@ const ES: Dictionary = {
     zelleConfirm: "El estudio confirmará tu pago.",
     back: "Volver a las clases",
   },
+  consent: {
+    read: "He leído la",
+    link: "política de privacidad",
+    register: "MIVA LIFE usa mis datos para gestionar mi inscripción y contactarme sobre mis clases.",
+    contact: "MIVA LIFE usa mis datos para responder mi mensaje.",
+  },
+  privacy: { pageTitle: "Política de privacidad | MIVA LIFE" },
   errors: {
     requestFailed: (status: number) => `La solicitud falló (${status})`,
   },

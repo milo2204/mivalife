@@ -26,6 +26,7 @@ import jakarta.validation.Valid;
  *   POST   /api/admin/users          add a user
  *   PUT    /api/admin/users/{id}     edit a user (empty password = keep it)
  *   DELETE /api/admin/users/{id}     delete a user (their student / instructor record stays)
+ *   POST   /api/admin/users/{id}/password-link   email a new "set your password" link (15 minutes)
  *   GET    /api/admin/roles          every role with its own and inherited permissions
  *   POST   /api/admin/roles          add a role
  *   PUT    /api/admin/roles/{id}     edit a role you added (built-in roles can't change)
@@ -63,6 +64,12 @@ public class UserAdminController {
     @DeleteMapping("/users/{id}")
     public List<AdminUser> deleteUser(@PathVariable long id, @AuthenticationPrincipal StudioUser me) {
         return admin.deleteUser(id, me.getUserId(), me.getUsername());
+    }
+
+    @PostMapping("/users/{id}/password-link")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void sendPasswordLink(@PathVariable long id, @AuthenticationPrincipal StudioUser me) {
+        admin.sendPasswordLink(id, me.getUsername());
     }
 
     @GetMapping("/roles")

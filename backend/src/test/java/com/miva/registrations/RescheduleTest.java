@@ -54,7 +54,7 @@ class RescheduleTest {
     private void anaRegisters(ClassDate... dates) {
         controller.register("bachata", new Registration(
                 Stream.of(dates).map(d -> new ClassPick(d.scheduleId(), d.date())).toList(),
-                "Ana", "Lopez", "ana.move@example.com", null, false, PaymentMethod.IN_PERSON));
+                "Ana", "Lopez", "ana.move@example.com", null, false, PaymentMethod.IN_PERSON, true));
     }
 
     @Test
@@ -90,7 +90,7 @@ class RescheduleTest {
     void twoStudentsWithTheSameNameMustUseTheirEmail() {
         anaRegisters(bachata.get(0));
         controller.register("bachata", new Registration(List.of(new ClassPick(bachata.get(1).scheduleId(),
-                bachata.get(1).date())), "Ana", "Lopez", "other.ana@example.com", null, false, PaymentMethod.IN_PERSON));
+                bachata.get(1).date())), "Ana", "Lopez", "other.ana@example.com", null, false, PaymentMethod.IN_PERSON, true));
 
         assertThatThrownBy(() -> reschedule.lookup(new RescheduleLookup("Ana Lopez")))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
@@ -161,7 +161,7 @@ class RescheduleTest {
         anaRegisters(bachata.get(0));
         ScheduledClass anas = reschedule.lookup(new RescheduleLookup("ana.move@example.com")).classes().getFirst();
         controller.register("bachata", new Registration(List.of(new ClassPick(bachata.get(1).scheduleId(),
-                bachata.get(1).date())), "Ben", "Ruiz", "ben.move@example.com", null, false, PaymentMethod.IN_PERSON));
+                bachata.get(1).date())), "Ben", "Ruiz", "ben.move@example.com", null, false, PaymentMethod.IN_PERSON, true));
 
         assertThatThrownBy(() -> reschedule.reschedule(new RescheduleRequest("ben.move@example.com",
                 anas.bookingId(), bachata.get(2).scheduleId(), bachata.get(2).date())))

@@ -724,3 +724,41 @@ body {
 .roles-permissions__item code {
   font-size: 0.8rem;
 }
+
+/* ---------- Privacy page (PrivacyPanel) ---------- */
+.privacy-lookup {
+  grid-template-columns: minmax(0, 360px) auto;
+  align-items: end;
+}
+.privacy-result {
+  margin-top: 20px;
+}
+.privacy-result h3 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.privacy-result__list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0 0 14px;
+  font-size: 0.92rem;
+}
+.privacy-result__list dt {
+  font-weight: 600;
+  color: var(--olive-dark);
+}
+.privacy-result__list dd {
+  margin: 0;
+}
+.privacy-result__hint {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+@media (max-width: 600px) {
+  .privacy-lookup,
+  .privacy-result__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

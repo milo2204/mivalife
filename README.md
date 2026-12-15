@@ -185,8 +185,18 @@ Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) t
   record stays. On the student's row it deletes the student (name, email, phone) and every registration of
   theirs; contact-form messages and a sign-in account linked to them stay, unlinked.
 - **admins only:** manage who can sign in on **Users** (`/admin.html#users`, `users.manage`, migration V13):
-  - **Users**: add a user (name, email, password of 12+ characters, type, role), edit them (an empty
-    password keeps the old one; untick **Can sign in** to stop them for a while) or delete them.
+  - **Users**: add a user (name, email, type, role), edit them (an empty password keeps the old one;
+    untick **Can sign in** to stop them for a while) or delete them.
+  - **Set your password email** (migration V14): a new user gets an email with a link to
+    `/reset-password.html`, where they choose their own password (12 to 72 characters). The link works
+    **once, for 15 minutes**; a newer link cancels older ones. If it expires, press **Reset Password**
+    on their row (also for anyone who forgot theirs: it emails a reset link; their current password
+    keeps working until they use it). The admin may still type a password when adding someone (optional; required only when
+    email isn't set up). Only a SHA-256 fingerprint of each link is stored (`password_reset_token`), and
+    the link is never logged. Needs the SMTP settings (see "Email when someone sends the contact form")
+    The link points to **https://miva-life.com** in production and to **http://localhost:5173** on your
+    laptop: `./mvnw spring-boot:run` turns on the `dev` profile (`pom.xml`), which reads
+    `application-dev.properties`; the server runs `app.jar` without it. `MIVA_SITE_URL` overrides both.
     The **type** says who they are: *Staff*; *Instructor*, linked to an instructor record (pick one or
     make a new one from the name and email); *Student*, linked to the registered student with the same
     email (made if missing). Deleting a user keeps their student or instructor record.
@@ -302,7 +312,39 @@ device.
   everything is English, whatever the browser's language.
 - The payment page (payment.html) and the registration summary (registration.html) follow the same
   choice and have the switch too.
+- The privacy policy (privacy.html) is in both languages too.
 - Still English: the FAQ page, the admin page and all emails.
+
+## Privacy (GDPR)
+
+- **Privacy policy:** `privacy.html` (English and Spanish), linked in every page's footer and from both
+  forms. Its text is in `frontend/src/privacy/PrivacyPage.tsx`. **Have a lawyer review it before going
+  live**: it describes what the code does, but whether it fits your business is a legal question.
+- **Consent:** the Register form and the contact form have a required "I have read the privacy policy"
+  box. The server refuses either form without it (400) and saves when it was ticked and which version
+  (`student.privacy_accepted_at` / `privacy_version`, same on `inquiry`). The version is
+  `PrivacyPolicy.VERSION` in the backend: when the policy changes in a way that matters, change it and the
+  "Last updated" date in `PrivacyPage.tsx` together.
+- **Requests from a person** (admin page → **Privacy**, needs `privacy.manage`, which ADMIN has): look
+  them up by email to see everything stored about them.
+  - **Download data (JSON)** gives the file to send them (right of access).
+  - **Erase this person** forgets them (right to erasure). Their contact messages and sign-in account
+    are deleted, and their upcoming classes are cancelled without an email. Their student record
+    becomes "Erased student #12": the bookings stay with their amounts and payment status, because
+    the accounts must still add up, but no longer say who paid. You can't erase your own account.
+  - The policy promises an answer within one month.
+- **Retention:** every night at 3:30 AM a job (`PrivacyCleanup`) deletes contact messages older than a
+  year (`miva.privacy.message-retention-days`, default 365; the policy says one year, so change both) and
+  password links a day after they expire. Student records are kept until someone asks to be erased.
+- **Logs:** students' and visitors' emails are mostly hidden (`a***@example.com`) and their names left
+  out; the record id (`student #12`, `INQUIRY #7`) finds them in the database. Staff emails in admin
+  activity lines stay whole, so it's clear who did what.
+- **No third parties:** the fonts (Fraunces, Inter) come from npm (`@fontsource/*`) and are served by
+  the website, so visitors' browsers never contact Google. The site sets no cookies for visitors; staff
+  get the sign-in and CSRF cookies. Keep it that way, or update the policy's cookie section.
+- Not covered: Zelle receipts sit in the studio's mailbox (the website never stores them), and the
+  server's own Nginx access logs (IP addresses) follow its log rotation. The policy mentions both in
+  general terms.
 
 ## Email when someone sends the contact form
 
@@ -348,6 +390,8 @@ sudo -u postgres psql miva -c "SELECT created_at, name, email, interested_in, me
 - [ ] Check the hero text in `frontend/src/components/Hero.tsx`.
 - [ ] Turn on the inquiry email: add the `MIVA_NOTIFY_*` and `SPRING_MAIL_*` lines to
       `/etc/miva/miva.env` (see "Email when someone sends the contact form").
+- [ ] Have the privacy policy (`frontend/src/privacy/PrivacyPage.tsx`) reviewed, and name your hosting
+      and email providers in it if your lawyer wants them listed (see "Privacy (GDPR)").
 
 ## Next ideas
 

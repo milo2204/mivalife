@@ -140,6 +140,7 @@ export default function PaymentPage() {
       phone: pending.phone,
       paidOk,
       paymentMethod: nothingToPay ? null : method,
+      privacyAccepted: pending.privacyAccepted === true,
     };
     const receiptToSend = zelle ? receipt : null;
     try {

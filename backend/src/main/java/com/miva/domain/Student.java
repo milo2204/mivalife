@@ -52,6 +52,17 @@ public class Student {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    /** When they last ticked "I have read the privacy policy" on the registration form, and its version. */
+    @Column(name = "privacy_accepted_at")
+    private Instant privacyAcceptedAt;
+
+    @Column(name = "privacy_version", length = 20)
+    private String privacyVersion;
+
+    /** Set when an admin erased this student (see erase); null for everyone else. */
+    @Column(name = "erased_at")
+    private Instant erasedAt;
+
     protected Student() {
     }
 
@@ -74,6 +85,38 @@ public class Student {
     public boolean isMarketingOptIn() { return marketingOptIn; }
     public String getNotes() { return notes; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getPrivacyAcceptedAt() { return privacyAcceptedAt; }
+    public String getPrivacyVersion() { return privacyVersion; }
+    public Instant getErasedAt() { return erasedAt; }
+    public boolean isErased() { return erasedAt != null; }
+
+    /** They accepted this version of the privacy policy now (the latest acceptance is kept). */
+    public void acceptPrivacyPolicy(Instant when, String version) {
+        this.privacyAcceptedAt = when;
+        this.privacyVersion = version;
+    }
+
+    /**
+     * GDPR erasure: replaces the name and email (the email must stay unique) and empties every other
+     * personal field. The row itself stays, so the bookings' amounts and payment status still add up in
+     * the studio's accounts, without saying who paid. Someone who registers again later with the same
+     * email gets a new student record.
+     */
+    public void erase(Instant when) {
+        this.firstName = "Erased";
+        this.lastName = "student #" + id;
+        this.email = "erased-" + id + "@erased.invalid";
+        this.phone = null;
+        this.dateOfBirth = null;
+        this.emergencyContactName = null;
+        this.emergencyContactPhone = null;
+        this.waiverSignedAt = null;
+        this.marketingOptIn = false;
+        this.notes = null;
+        this.privacyAcceptedAt = null;
+        this.privacyVersion = null;
+        this.erasedAt = when;
+    }
 
     public void setFirstName(String firstName) { this.firstName = firstName; }
     public void setLastName(String lastName) { this.lastName = lastName; }

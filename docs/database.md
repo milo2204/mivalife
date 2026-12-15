@@ -388,6 +388,9 @@ A student of the studio.
 | `marketing_opt_in` | BOOLEAN | yes | `false` | Agreed to receive newsletters |
 | `notes` | VARCHAR(2000) | no | | Private notes, e.g. injuries to keep in mind |
 | `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
+| `privacy_accepted_at` | TIMESTAMP WITH TIME ZONE | no | | When they last ticked "I have read the privacy policy" when registering (V15) |
+| `privacy_version` | VARCHAR(20) | no | | Which version of the policy, e.g. `2026-12-14` (`PrivacyPolicy.VERSION`) |
+| `erased_at` | TIMESTAMP WITH TIME ZONE | no | | Set when an admin erased them (admin page, Privacy): name is "Erased student #id", email `erased-<id>@erased.invalid`, the other personal columns empty. Their bookings stay, with amounts |
 
 ```sql
 -- Create
@@ -587,6 +590,11 @@ and update their status.
 | `status` | VARCHAR(20) | yes | `NEW` | `NEW`, `CONTACTED`, `CONVERTED` or `CLOSED` |
 | `student_id` | BIGINT | no | | Points to `student.id` once the person becomes a student |
 | `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the form was sent |
+| `privacy_accepted_at` | TIMESTAMP WITH TIME ZONE | no | | When the sender ticked "I have read the privacy policy" (V15) |
+| `privacy_version` | VARCHAR(20) | no | | Which version of the policy |
+
+Messages are deleted automatically a year after they were sent (`PrivacyCleanup`, every night), and
+when an admin erases the sender on the admin page's Privacy page.
 
 ```sql
 -- Create (normally done by the website's contact form)
@@ -637,7 +645,8 @@ permissions.
 ```
 STUDENT                     classes.view, registrations.create
   └─ INSTRUCTOR (inherits)  + sessions.view_roster, sessions.check_in
-       └─ ADMIN (inherits)  + classes.manage, schedules.manage, registration_months.manage, users.manage
+       └─ ADMIN (inherits)  + classes.manage, schedules.manage, registration_months.manage, users.manage,
+                              privacy.manage (V15: the admin page's Privacy page)
 ```
 
 | Table.column | Type | Notes |
@@ -718,6 +727,24 @@ UPDATE users SET enabled = FALSE WHERE lower(email) = lower('ana@example.com');
 To add a user by hand you need a password hash. Generate one on the server with
 `htpasswd -bnBC 10 "" 'the-password' | tr -d ':\n'` and store it as
 `'{bcrypt}' || '<that output>'`.
+
+---
+
+## password_reset_token
+
+"Set your password" links emailed to users (migration V14): when an admin adds a user, or presses
+**Reset Password** on the Users page. A link works once, for 15 minutes; a new link deletes the
+user's older ones, and setting the password deletes them all. Deleting a user deletes their links,
+and the nightly `PrivacyCleanup` deletes links a day after they expire.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| `id` | BIGINT | yes | Primary key |
+| `user_id` | BIGINT | yes | Points to `users.id` (`ON DELETE CASCADE`) |
+| `token_hash` | CHAR(64) | yes | Unique. Hex SHA-256 of the token in the link; the token itself is only in the email |
+| `expires_at` | TIMESTAMP WITH TIME ZONE | yes | 15 minutes after `created_at` |
+| `used_at` | TIMESTAMP WITH TIME ZONE | no | When the password was set with it |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | |
 
 ---
 

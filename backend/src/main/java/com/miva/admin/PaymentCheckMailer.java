@@ -17,6 +17,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
+import com.miva.privacy.Masked;
 import com.miva.domain.PaymentStatus;
 import com.miva.mail.CancellationPolicy;
 import com.miva.mail.EmailLayout;
@@ -65,7 +66,7 @@ public class PaymentCheckMailer {
             return;
         }
         String what = (status == PaymentStatus.VERIFIED ? "payment verified" : "payment not verified")
-                + " email to " + email;
+                + " email to " + Masked.email(email);
         try {
             sender.send(message(sender, name, email, status, dates));
             log.info("PAYMENT {} sent", what);
@@ -137,6 +138,7 @@ public class PaymentCheckMailer {
                                         + "we'll check it again.")
                                 + EmailLayout.signature());
         mail.setText(body + CancellationPolicy.TEXT, html);
+        EmailLayout.addLogo(mail);
         return message;
     }
 

@@ -1,8 +1,13 @@
 package com.miva.mail;
 
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.mail.javamail.MimeMessageHelper;
+
+import jakarta.mail.MessagingException;
+
 /**
- * The MIVA LIFE look for every HTML email: the website's colours (frontend/src/index.css), a dark olive
- * header with the MIVA LIFE logo, an olive accent line, the message on a white card over beige, and the
+ * The MIVA LIFE look for every HTML email: the website's colours (frontend/src/index.css), a dark
+ * olive header with the MIVA LIFE logo image in beige (see addLogo), an olive accent line, the message on a white card over beige, and the
  * Cancellation & Rescheduling Policy at the bottom.
  *
  * Mail apps ignore most CSS, so everything is inline styles and tables; fonts fall back to ones every
@@ -25,6 +30,22 @@ public final class EmailLayout {
     private static final String SERIF = "'Fraunces', Georgia, 'Times New Roman', serif";
     private static final String SANS = "'Inter', Arial, Helvetica, sans-serif";
 
+    /** The Content-ID of the logo in the header: the page's img points to cid:miva-logo. */
+    public static final String LOGO_ID = "miva-logo";
+    /**
+     * frontend/public/MIVA_LIFE_logo_principal.png made 480px wide (shown at 120px, sharp on retina) and
+     * all beige, like the website footer's logo, so it shows on the dark olive header.
+     */
+    private static final ClassPathResource LOGO = new ClassPathResource("mail/miva-logo.png");
+
+    /**
+     * Attaches the logo the header shows, inside the email (not linked from the website, so it shows
+     * even when the email comes from a laptop). Call after mail.setText(...), on a multipart helper.
+     */
+    public static void addLogo(MimeMessageHelper mail) throws MessagingException {
+        mail.addInline(LOGO_ID, LOGO, "image/png");
+    }
+
     /** A box's colour: OK = olive (good news), WARNING = red (needs action). */
     public enum Tone { OK, WARNING }
 
@@ -33,6 +54,15 @@ public final class EmailLayout {
      * the footer.
      */
     public static String page(String title, String content) {
+        return page(title, content, true);
+    }
+
+    /** Same look without the cancellation policy: for account emails (e.g. "set your password"). */
+    public static String accountPage(String title, String content) {
+        return page(title, content, false);
+    }
+
+    private static String page(String title, String content, boolean withPolicy) {
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">"
                 + "<title>" + escape(title) + "</title></head>"
@@ -41,10 +71,11 @@ public final class EmailLayout {
                 + "style=\"background: " + BEIGE + ";\"><tr><td align=\"center\" style=\"padding: 24px 12px;\">"
                 + "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" "
                 + "style=\"max-width: 600px; border-collapse: separate;\">"
-                // Header: the logo on dark olive
-                + "<tr><td style=\"background: " + OLIVE_DARK + "; padding: 22px 32px; border-radius: 14px 14px 0 0;\">"
-                + "<span style=\"font-family: " + SERIF + "; font-size: 26px; font-weight: 700; letter-spacing: 3px; "
-                + "color: " + BEIGE + ";\">MIVA LIFE</span></td></tr>"
+                // Header: the logo in beige on dark olive, attached to the email by addLogo
+                + "<tr><td style=\"background: " + OLIVE_DARK + "; padding: 18px 32px; border-radius: 14px 14px 0 0;\">"
+                + "<img src=\"cid:" + LOGO_ID + "\" width=\"120\" height=\"94\" alt=\"MIVA LIFE\" "
+                + "style=\"display: block; width: 120px; height: auto; border: 0; font-family: " + SERIF
+                + "; font-size: 22px; font-weight: 700; color: " + BEIGE + ";\"></td></tr>"
                 // Olive accent line, like the website's footer border
                 + "<tr><td style=\"height: 4px; line-height: 4px; font-size: 0; background: " + OLIVE + ";\">&nbsp;</td></tr>"
                 // The message
@@ -53,7 +84,7 @@ public final class EmailLayout {
                 + "<h1 style=\"margin: 0 0 20px; font-family: " + SERIF + "; font-size: 24px; line-height: 1.25; "
                 + "font-weight: 700; color: " + OLIVE_DARK + ";\">" + escape(title) + "</h1>"
                 + content
-                + CancellationPolicy.HTML
+                + (withPolicy ? CancellationPolicy.HTML : "")
                 + "</td></tr>"
                 // Footer
                 + "<tr><td style=\"background: " + OLIVE_DARK + "; padding: 18px 32px; border-radius: 0 0 14px 14px; "
@@ -61,6 +92,14 @@ public final class EmailLayout {
                 + "<strong style=\"font-family: " + SERIF + "; letter-spacing: 2px;\">MIVA LIFE</strong>"
                 + " &middot; MIVA Life LLC &middot; Florida</td></tr>"
                 + "</table></td></tr></table></body></html>";
+    }
+
+    /** A big olive button linking to href (an https:// address, escaped here). */
+    public static String button(String href, String label) {
+        return "<p style=\"margin: 24px 0;\"><a href=\"" + escape(href) + "\" style=\"display: inline-block; "
+                + "padding: 12px 24px; border-radius: 999px; background: " + OLIVE_DARK + "; color: " + BEIGE + "; "
+                + "font-family: " + SANS + "; font-size: 15px; font-weight: 600; text-decoration: none;\">"
+                + escape(label) + "</a></p>";
     }
 
     /** A paragraph of HTML. */

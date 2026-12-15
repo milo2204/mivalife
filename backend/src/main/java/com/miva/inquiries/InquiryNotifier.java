@@ -112,6 +112,7 @@ public class InquiryNotifier {
                 inquiry.getMessage(),
                 inquiry.getName(),
                 inquiry.getId()) + CancellationPolicy.TEXT, html);
+        EmailLayout.addLogo(mail);
         return message;
     }
 
