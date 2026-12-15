@@ -44,6 +44,8 @@ import com.miva.domain.SessionStatus;
 import com.miva.domain.RegistrationMonth;
 import com.miva.domain.RegistrationMonthRepository;
 import com.miva.domain.Student;
+import com.miva.privacy.Masked;
+import com.miva.privacy.PrivacyPolicy;
 import com.miva.domain.StudentRepository;
 
 /**
@@ -160,6 +162,11 @@ public class Registrations {
      * controller emails it), never saved.
      */
     private RegistrationResponse book(DanceClassEntity onlyClass, Registration request, ReceiptFile receipt) {
+        if (!request.privacyAccepted()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, Lang.t(
+                    "Please confirm you have read the privacy policy.",
+                    "Por favor confirma que leíste la política de privacidad."));
+        }
         // Duplicates dropped; soonest first, so concurrent requests lock sessions in the same order
         List<Pick> picks = request.picks().stream()
                 .distinct()
@@ -212,8 +219,8 @@ public class Registrations {
             booking.setPaymentMethod(payment);
             booking.setBundleId(bundleId);
             booking = bookings.save(booking);
-            log.info("REGISTRATION #{}: '{}' <{}> for {} on {} at {}, {} {}, paying {}", booking.getId(),
-                    student.getFullName(), student.getEmail(), line.className(), line.date(), line.time(), line.rate(),
+            log.info("REGISTRATION #{}: student #{} <{}> for {} on {} at {}, {} {}, paying {}", booking.getId(),
+                    student.getId(), Masked.email(student.getEmail()), line.className(), line.date(), line.time(), line.rate(),
                     line.price() == null ? "(no price set)" : "$" + line.price(), payment == null ? "nothing" : payment);
         }
         return new RegistrationResponse("registered",
@@ -425,8 +432,8 @@ public class Registrations {
         String className = from.getDanceClass().getName();
         String fromTime = oldStart.format(TIME);
         String toTime = pick.slot().getStartTime().format(TIME);
-        log.info("RESCHEDULED booking #{}: '{}' <{}> moved {} from {} {} to {} {}", booking.getId(),
-                student.getFullName(), student.getEmail(), className, oldStart.toLocalDate(), fromTime,
+        log.info("RESCHEDULED booking #{}: student #{} <{}> moved {} from {} {} to {} {}", booking.getId(),
+                student.getId(), Masked.email(student.getEmail()), className, oldStart.toLocalDate(), fromTime,
                 pick.date(), toTime);
         return new Moved(new RescheduleResult(className, oldStart.toLocalDate(), fromTime, pick.date(), toTime,
                 classesOf(student)), student.getFullName(), student.getEmail());
@@ -495,9 +502,10 @@ public class Registrations {
                 "No encontramos una inscripción para \"" + wanted + "\". Por favor revísalo, o intenta con el "
                         + "correo electrónico con el que te inscribiste."));
         if (wanted.contains("@")) {
-            return students.findByEmailIgnoreCase(wanted).orElseThrow(() -> notFound);
+            return students.findByEmailIgnoreCase(wanted).filter(s -> !s.isErased()).orElseThrow(() -> notFound);
         }
-        List<Student> named = students.findByFullName(wanted);
+        // Erased students (privacy requests) are named "Erased student #12": never found here
+        List<Student> named = students.findByFullName(wanted).stream().filter(s -> !s.isErased()).toList();
         if (named.isEmpty()) {
             throw notFound;
         }
@@ -606,6 +614,8 @@ public class Registrations {
         if (student.getPhone() == null && request.phone() != null && !request.phone().isBlank()) {
             student.setPhone(request.phone().trim());
         }
+        // GDPR: the latest "I have read the privacy policy", with the version they read
+        student.acceptPrivacyPolicy(clock.instant(), PrivacyPolicy.VERSION);
         return student;
     }
 

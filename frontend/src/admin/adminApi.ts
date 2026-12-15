@@ -9,6 +9,8 @@ import type {
   BookingsDeleted,
   CategoryForm,
   ClassForm,
+  Erased,
+  PersonData,
   ClassUsage,
   MonthStatus,
   PaymentResult,
@@ -113,9 +115,17 @@ export const getUsers = () => call<AdminUser[]>("/api/admin/users");
 export const addUser = (form: UserForm) => call<AdminUser[]>("/api/admin/users", "POST", form);
 export const updateUser = (id: number, form: UserForm) => call<AdminUser[]>(`/api/admin/users/${id}`, "PUT", form);
 export const deleteUser = (id: number) => call<AdminUser[]>(`/api/admin/users/${id}`, "DELETE");
+/** Emails the user a new "set your password" link (15 minutes); older links stop working. */
+export const sendPasswordLink = (id: number) => call<void>(`/api/admin/users/${id}/password-link`, "POST");
 export const getRoles = () => call<AdminRole[]>("/api/admin/roles");
 export const addRole = (form: RoleForm) => call<AdminRole[]>("/api/admin/roles", "POST", form);
 export const updateRole = (id: number, form: RoleForm) => call<AdminRole[]>(`/api/admin/roles/${id}`, "PUT", form);
 /** Only a custom role nobody has (and no role inherits from) can be deleted. */
 export const deleteRole = (id: number) => call<AdminRole[]>(`/api/admin/roles/${id}`, "DELETE");
 export const getUserOptions = () => call<UserOptions>("/api/admin/user-options");
+
+// Privacy page (GDPR). The email goes in the body, never in the address (it would end up in server logs).
+/** Everything stored about the person with this email; 404 when nothing is. */
+export const lookupPerson = (email: string) => call<PersonData>("/api/admin/privacy/lookup", "POST", { email });
+/** Forgets them: messages and account deleted, student record emptied (amounts kept), upcoming classes cancelled. */
+export const erasePerson = (email: string) => call<Erased>("/api/admin/privacy/erase", "POST", { email });

@@ -119,9 +119,14 @@ class RegistrationMailerTest {
                 mailer.studioInPersonMessage(sender, result(PaymentMethod.IN_PERSON), ana),
                 mailer.studioMessage(sender, result(PaymentMethod.ZELLE), ana, receipt));
         for (MimeMessage mail : mails) {
-            // Dark olive header with the logo, olive accent, beige background
-            assertThat(part(mail, "text/html")).contains("background: " + EmailLayout.OLIVE_DARK, "MIVA LIFE</span>",
-                    "background: " + EmailLayout.OLIVE, "background: " + EmailLayout.BEIGE);
+            // Header with the logo image, olive accent, beige background, dark olive footer
+            assertThat(part(mail, "text/html")).contains("src=\"cid:" + EmailLayout.LOGO_ID + "\"",
+                    "background: " + EmailLayout.OLIVE_DARK, "background: " + EmailLayout.OLIVE,
+                    "background: " + EmailLayout.BEIGE).doesNotContain("MIVA LIFE</span>");
+            // The logo travels inside the email, as the PNG the header points to
+            BodyPart logo = inline(mail, "<" + EmailLayout.LOGO_ID + ">");
+            assertThat(logo.getContentType()).startsWith("image/png");
+            assertThat(logo.getInputStream().readAllBytes()).startsWith((byte) 0x89, (byte) 'P', (byte) 'N', (byte) 'G');
         }
         // The studio still gets the receipt attached
         assertThat(attachment(mails.get(3)).getFileName()).isEqualTo("zelle-receipt.png");
@@ -254,6 +259,9 @@ class RegistrationMailerTest {
         if (content instanceof String s) {
             return s;
         }
+        if (!(content instanceof MimeMultipart)) {
+            return ""; // the inline logo image
+        }
         StringBuilder all = new StringBuilder();
         MimeMultipart multipart = (MimeMultipart) content;
         for (int i = 0; i < multipart.getCount(); i++) {
@@ -263,6 +271,32 @@ class RegistrationMailerTest {
             }
         }
         return all.toString();
+    }
+
+    /** The body part with this Content-ID, searching nested multiparts. */
+    private static BodyPart inline(MimeMessage mail, String contentId) throws Exception {
+        mail.saveChanges();
+        BodyPart found = inlineOf((MimeMultipart) mail.getContent(), contentId);
+        if (found == null) {
+            throw new AssertionError("no part " + contentId);
+        }
+        return found;
+    }
+
+    private static BodyPart inlineOf(MimeMultipart multipart, String contentId) throws Exception {
+        for (int i = 0; i < multipart.getCount(); i++) {
+            BodyPart body = multipart.getBodyPart(i);
+            if (body instanceof jakarta.mail.internet.MimeBodyPart mime && contentId.equals(mime.getContentID())) {
+                return body;
+            }
+            if (body.getContent() instanceof MimeMultipart nested) {
+                BodyPart found = inlineOf(nested, contentId);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static BodyPart attachment(MimeMessage mail) throws Exception {

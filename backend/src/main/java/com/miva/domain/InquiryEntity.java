@@ -53,6 +53,12 @@ public class InquiryEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "privacy_accepted_at")
+    private Instant privacyAcceptedAt;
+
+    @Column(name = "privacy_version", length = 20)
+    private String privacyVersion;
+
     protected InquiryEntity() {
     }
 
@@ -73,6 +79,15 @@ public class InquiryEntity {
     public InquiryStatus getStatus() { return status; }
     public Student getStudent() { return student; }
     public Instant getCreatedAt() { return createdAt; }
+
+    public Instant getPrivacyAcceptedAt() { return privacyAcceptedAt; }
+    public String getPrivacyVersion() { return privacyVersion; }
+
+    /** The sender ticked "I have read the privacy policy" (this version) when sending the form. */
+    public void acceptPrivacyPolicy(Instant when, String version) {
+        this.privacyAcceptedAt = when;
+        this.privacyVersion = version;
+    }
 
     public void setStatus(InquiryStatus status) { this.status = status; }
     public void setStudent(Student student) { this.student = student; }

@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.miva.privacy.Masked;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -34,6 +36,9 @@ import jakarta.validation.constraints.Size;
  *   GET  /api/auth/session   who is signed in (user = null if nobody); also sets the XSRF-TOKEN cookie
  *   POST /api/auth/login     {email, password}: signs in and starts a session
  *   POST /api/auth/logout    signs out (handled by Spring Security, see SecurityConfig)
+ *   POST /api/auth/password-link/check  {token}: who an emailed "set your password" link is for (410 = expired/used)
+ *   POST /api/auth/password-link        {token, password}: sets the password with that link (204)
+ * The two password-link calls need no sign-in or CSRF token: the link's token is the proof (PasswordLinks).
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -54,19 +59,38 @@ public class AuthController {
                            List<String> roles, List<String> permissions) {
     }
 
+    public record LinkRequest(@NotBlank @Size(max = 100) String token) {
+    }
+
+    public record SetPasswordRequest(@NotBlank @Size(max = 100) String token, @NotBlank @Size(max = 200) String password) {
+    }
+
     public record LoginRequest(@NotBlank @Size(max = 200) String email, @NotBlank @Size(max = 200) String password) {
     }
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository contexts;
     private final StudioUsers users;
+    private final PasswordLinks passwordLinks;
     private final SecurityContextHolderStrategy holder = SecurityContextHolder.getContextHolderStrategy();
 
     public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository contexts,
-                          StudioUsers users) {
+                          StudioUsers users, PasswordLinks passwordLinks) {
         this.authenticationManager = authenticationManager;
         this.contexts = contexts;
         this.users = users;
+        this.passwordLinks = passwordLinks;
+    }
+
+    @PostMapping("/password-link/check")
+    public PasswordLinks.LinkInfo checkPasswordLink(@Valid @RequestBody LinkRequest body) {
+        return passwordLinks.check(body.token());
+    }
+
+    @PostMapping("/password-link")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setPassword(@Valid @RequestBody SetPasswordRequest body) {
+        passwordLinks.setPassword(body.token(), body.password());
     }
 
     @GetMapping("/session")
@@ -83,7 +107,7 @@ public class AuthController {
             auth = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(body.email().trim(), body.password()));
         } catch (AuthenticationException e) {
-            log.info("SIGN-IN FAILED for <{}>: {}", body.email().trim(), e.getClass().getSimpleName());
+            log.info("SIGN-IN FAILED for <{}>: {}", Masked.email(body.email()), e.getClass().getSimpleName());
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password.");
         }
 

@@ -43,6 +43,8 @@ public class SecurityConfig {
                         .spa()
                         .ignoringRequestMatchers("/api/classes/**", "/api/registrations", "/api/registrations/quote", "/api/inquiries",
                                 "/api/reschedule", "/api/reschedule/lookup",
+                                // The emailed link's token is the proof here, not the session cookie
+                                "/api/auth/password-link", "/api/auth/password-link/check",
                                 "/actuator/**"))
                 .securityContext(c -> c.securityContextRepository(contexts))
                 // Role changes, disabling and deleting on the Users page apply to signed-in sessions at once

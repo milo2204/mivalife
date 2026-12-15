@@ -13,6 +13,7 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
+import com.miva.privacy.Masked;
 import com.miva.mail.CancellationPolicy;
 import com.miva.mail.EmailLayout;
 
@@ -50,7 +51,7 @@ public class RescheduleMailer {
             log.info("RESCHEDULED: no mail server set (SPRING_MAIL_HOST), so no email was sent");
             return;
         }
-        send(sender, "class changed email to " + email, studentMessage(sender, name, email, result));
+        send(sender, "class changed email to " + Masked.email(email), studentMessage(sender, name, email, result));
         if (!studio.isEmpty()) {
             send(sender, "class changed email to " + studio, studioMessage(sender, name, email, result));
         }
@@ -103,6 +104,7 @@ public class RescheduleMailer {
                     MIVA LIFE
                     """.formatted(oneLine(name), r.className(), r.fromDate().format(LONG_DATE), r.fromTime(),
                     r.toDate().format(LONG_DATE), r.toTime()) + CancellationPolicy.TEXT, html);
+            EmailLayout.addLogo(mail);
             return message;
         };
     }
@@ -149,6 +151,7 @@ public class RescheduleMailer {
                     Reply to this email to answer %s directly.
                     """.formatted(name, email, r.className(), r.fromDate().format(LONG_DATE), r.fromTime(),
                     r.toDate().format(LONG_DATE), r.toTime(), name) + CancellationPolicy.TEXT, html);
+            EmailLayout.addLogo(mail);
             return message;
         };
     }

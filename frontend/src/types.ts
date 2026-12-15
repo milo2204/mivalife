@@ -33,6 +33,8 @@ export interface Inquiry {
   phone: string;
   interestedIn: string;
   message: string;
+  /** the "I have read the privacy policy" box; the server refuses the message (400) without it */
+  privacyAccepted: boolean;
 }
 
 /** backend: com.miva.inquiries.InquiryResponse */
@@ -113,6 +115,8 @@ export interface Registration {
   paidOk: boolean;
   /** chosen on the payment page; required unless there is nothing to pay (400 otherwise) */
   paymentMethod: PaymentMethod | null;
+  /** the "I have read the privacy policy" box in the Register form; required (400 otherwise) */
+  privacyAccepted: boolean;
 }
 
 /** backend: com.miva.domain.PaymentMethod */

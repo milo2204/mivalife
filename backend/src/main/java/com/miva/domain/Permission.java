@@ -17,6 +17,8 @@ public class Permission {
     public static final String REGISTRATION_MONTHS_MANAGE = "registration_months.manage";
     /** Users page: add, edit and remove users; create roles */
     public static final String USERS_MANAGE = "users.manage";
+    /** Privacy page: download or erase everything stored about a person (GDPR) */
+    public static final String PRIVACY_MANAGE = "privacy.manage";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

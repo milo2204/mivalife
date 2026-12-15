@@ -175,7 +175,7 @@ class RegistrationsTest {
     void dateTheClassDoesNotRunOnIsRefused() {
         ClassDate first = allBookableDates("bachata").getFirst();
         Registration wrongDay = new Registration(List.of(new ClassPick(first.scheduleId(), first.date().plusDays(1))),
-                "Ana", "Lopez", "ana.reg@example.com", null, false, PaymentMethod.IN_PERSON);
+                "Ana", "Lopez", "ana.reg@example.com", null, false, PaymentMethod.IN_PERSON, true);
 
         assertThatThrownBy(() -> controller.register("bachata", wrongDay))
                 .isInstanceOf(ResponseStatusException.class)
@@ -322,7 +322,7 @@ class RegistrationsTest {
         List<ClassDate> dates = allBookableDates("bachata");
         controller.register("bachata", ana(dates.get(0)));
         Registration shouting = new Registration(picks(dates.get(1)), "Ana", "Lopez", "ANA.REG@EXAMPLE.COM", null, false,
-                PaymentMethod.IN_PERSON);
+                PaymentMethod.IN_PERSON, true);
 
         assertThatThrownBy(() -> controller.register("bachata", shouting))
                 .hasMessageContaining("free first class");
@@ -674,7 +674,7 @@ class RegistrationsTest {
     }
 
     private static Registration paying(PaymentMethod method, ClassDate... dates) {
-        return new Registration(picks(dates), "Ana", "Lopez", "ana.reg@example.com", null, false, method);
+        return new Registration(picks(dates), "Ana", "Lopez", "ana.reg@example.com", null, false, method, true);
     }
 
     private void setPrices(String classId, String price, String price4Classes) {
@@ -691,16 +691,16 @@ class RegistrationsTest {
 
     private static Registration ana(ClassDate... dates) {
         return new Registration(picks(dates), "Ana", "Lopez", "ana.reg@example.com", "407-555-0100", false,
-                PaymentMethod.IN_PERSON);
+                PaymentMethod.IN_PERSON, true);
     }
 
     private static Registration ben(ClassDate... dates) {
-        return new Registration(picks(dates), "Ben", "Ruiz", "ben.reg@example.com", null, false, PaymentMethod.IN_PERSON);
+        return new Registration(picks(dates), "Ben", "Ruiz", "ben.reg@example.com", null, false, PaymentMethod.IN_PERSON, true);
     }
 
     private static Registration withPaidOk(Registration r) {
         return new Registration(r.picks(), r.firstName(), r.lastName(), r.email(), r.phone(), true,
-                r.paymentMethod());
+                r.paymentMethod(), true);
     }
 
     private static List<ClassPick> picks(ClassDate... dates) {

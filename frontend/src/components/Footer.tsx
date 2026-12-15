@@ -21,6 +21,7 @@ export default function Footer({ base = "" }: FooterProps) {
           <a href={`${base}#about`}>{t.nav.about}</a>
           <a href={`${base}#contact`}>{t.nav.contact}</a>
           <a href="/faq.html">{t.nav.faq}</a>
+          <a href="/privacy.html">{t.footer.privacy}</a>
         </nav>
         <span>
           © {new Date().getFullYear()} {t.footer.company}

@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,11 +18,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.miva.privacy.Masked;
 import com.miva.domain.AppUser;
 import com.miva.domain.AppUserRepository;
 import com.miva.domain.Instructor;
 import com.miva.domain.InstructorRepository;
 import com.miva.domain.Permission;
+import com.miva.domain.PasswordResetTokenRepository;
 import com.miva.domain.PermissionRepository;
 import com.miva.domain.Role;
 import com.miva.domain.RoleRepository;
@@ -29,6 +32,8 @@ import com.miva.domain.Student;
 import com.miva.domain.StudentRepository;
 import com.miva.domain.UserType;
 import com.miva.security.AdminBootstrap;
+import com.miva.security.PasswordLinkMailer;
+import com.miva.security.PasswordLinks;
 
 /**
  * The admin page's Users page: sign-in accounts (with their type and role) and roles (with their
@@ -51,9 +56,17 @@ public class UserAdmin {
     private final InstructorRepository instructors;
     private final StudentRepository students;
     private final PasswordEncoder passwordEncoder;
+    private final PasswordLinks passwordLinks;
+    private final PasswordLinkMailer passwordMailer;
+    private final PasswordResetTokenRepository resetTokens;
 
     public UserAdmin(AppUserRepository users, RoleRepository roles, PermissionRepository permissions,
-                     InstructorRepository instructors, StudentRepository students, PasswordEncoder passwordEncoder) {
+                     InstructorRepository instructors, StudentRepository students, PasswordEncoder passwordEncoder,
+                     PasswordLinks passwordLinks, PasswordLinkMailer passwordMailer,
+                     PasswordResetTokenRepository resetTokens) {
+        this.resetTokens = resetTokens;
+        this.passwordLinks = passwordLinks;
+        this.passwordMailer = passwordMailer;
         this.users = users;
         this.roles = roles;
         this.permissions = permissions;
@@ -69,21 +82,35 @@ public class UserAdmin {
         return users.findAllByOrderByFirstNameAscLastNameAscIdAsc().stream().map(UserAdmin::toAdmin).toList();
     }
 
+    /**
+     * Adds the user and emails them a link to choose their own password (valid 15 minutes, PasswordLinks).
+     * The admin may also set a password; without one the account has a random one nobody knows until
+     * the user sets theirs with the link.
+     */
     public List<AdminUser> addUser(UserForm form, long actorId, String actorEmail) {
         String email = email(form);
         requireFreeEmail(email, null);
         String password = form.password() == null ? "" : form.password();
-        if (password.length() < AdminBootstrap.MIN_PASSWORD_LENGTH) {
-            throw bad("Give the user a password of at least " + AdminBootstrap.MIN_PASSWORD_LENGTH + " characters.");
+        if (!password.isEmpty() && AdminBootstrap.passwordProblem(password) != null) {
+            throw bad(AdminBootstrap.passwordProblem(password) + " Or leave it empty: the user chooses it from the email.");
         }
-        AppUser user = new AppUser(email, passwordEncoder.encode(password), form.firstName().trim(),
-                form.lastName().trim(), role(form.roleId()));
+        // No password given: a random one nobody knows (36 characters, within bcrypt's 72-byte limit)
+        String hash = passwordEncoder.encode(password.isEmpty() ? UUID.randomUUID().toString() : password);
+        AppUser user = new AppUser(email, hash, form.firstName().trim(), form.lastName().trim(), role(form.roleId()));
         user.setEnabled(form.enabled() == null || form.enabled());
         users.save(user);
         setType(user, form);
         requireActorStillManagesUsers(actorId);
+        passwordLinks.send(user, true);
         log.info("USERS <{}> added <{}> as {} / {}", actorEmail, email, user.getType(), user.getRole().getName());
         return listUsers();
+    }
+
+    /** Emails the user a new "set your password" link; their older links stop working. */
+    public void sendPasswordLink(long id, String actorEmail) {
+        AppUser user = user(id);
+        passwordLinks.send(user, false);
+        log.info("USERS <{}> sent a password link to <{}>", actorEmail, user.getEmail());
     }
 
     public List<AdminUser> updateUser(long id, UserForm form, long actorId, String actorEmail) {
@@ -107,8 +134,8 @@ public class UserAdmin {
         user.setEnabled(enabled);
         String password = form.password() == null ? "" : form.password();
         if (!password.isEmpty()) {
-            if (password.length() < AdminBootstrap.MIN_PASSWORD_LENGTH) {
-                throw bad("The new password needs at least " + AdminBootstrap.MIN_PASSWORD_LENGTH + " characters.");
+            if (AdminBootstrap.passwordProblem(password) != null) {
+                throw bad(AdminBootstrap.passwordProblem(password));
             }
             user.setPasswordHash(passwordEncoder.encode(password));
         }
@@ -128,10 +155,11 @@ public class UserAdmin {
         String email = user.getEmail();
         users.unlinkOpenedMonths(id);
         users.unlinkCheckedPayments(id);
+        resetTokens.deleteByUserId(id);
         users.delete(user);
         users.flush();
         requireActorStillManagesUsers(actorId);
-        log.info("USERS <{}> deleted <{}>", actorEmail, email);
+        log.info("USERS <{}> deleted <{}>", actorEmail, Masked.email(email));
         return listUsers();
     }
 
@@ -308,7 +336,7 @@ public class UserAdmin {
             instructorOptions.add(new UserOptions.InstructorOption(i.getId(), i.getFullName(), i.getEmail(),
                     i.isActive(), userOfInstructor.get(i.getId())));
         }
-        return new UserOptions(
+        return new UserOptions(passwordMailer.isOn(),
                 permissions.findAllByOrderByCodeAsc().stream()
                         .map(p -> new UserOptions.PermissionOption(p.getCode(), p.getDescription()))
                         .toList(),

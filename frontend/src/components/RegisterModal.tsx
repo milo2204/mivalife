@@ -6,6 +6,7 @@ import ConfirmRegistration, { type QuoteState } from "./ConfirmRegistration";
 import type { ClassDate, ClassMonth, DanceClass } from "../types";
 import { addMonths, longDate, monthCells, monthLabel, shortDate } from "./calendarDates";
 import { useLang } from "../i18n";
+import PrivacyConsent from "./PrivacyConsent";
 
 interface RegisterModalProps {
   /** the class to register for; undefined = every class in one calendar ("Register mixed classes") */
@@ -18,9 +19,11 @@ interface Details {
   lastName: string;
   email: string;
   phone: string;
+  /** the "I have read the privacy policy" box */
+  privacyAccepted: boolean;
 }
 
-const EMPTY: Details = { firstName: "", lastName: "", email: "", phone: "" };
+const EMPTY: Details = { firstName: "", lastName: "", email: "", phone: "", privacyAccepted: false };
 
 type MonthState = { kind: "loading" } | { kind: "ready"; data: ClassMonth } | { kind: "error"; message: string };
 
@@ -162,6 +165,7 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
       lastName: details.lastName.trim(),
       email: details.email.trim(),
       phone: details.phone.trim(),
+      privacyAccepted: details.privacyAccepted,
     });
     window.location.assign("/payment.html");
   }
@@ -366,6 +370,11 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
                 autoComplete="tel"
               />
             </label>
+            <PrivacyConsent
+              purpose="register"
+              checked={details.privacyAccepted}
+              onChange={(privacyAccepted) => setDetails({ ...details, privacyAccepted })}
+            />
             <div className="form__full form__footer">
               <button type="submit" className="btn" disabled={submit.kind === "leaving"}>
                 {submit.kind === "leaving" ? text.register.opening : text.register.submit(sortedPicks.length)}
