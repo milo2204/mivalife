@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getClasses } from "./api";
 import type { DanceClass, LoadStatus } from "./types";
 import { useLang } from "./i18n";
+import { useScrollToHash } from "./scrollToHash";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
 import ClassList from "./components/ClassList";
@@ -13,6 +14,8 @@ export default function App() {
   const [status, setStatus] = useState<LoadStatus>("loading");
   // The class text comes from the server in the chosen language: load it again when it changes
   const { lang } = useLang();
+  // Shared links like /#classes: go to the section once the classes are in place
+  useScrollToHash(status !== "loading");
 
   useEffect(() => {
     let cancelled = false;

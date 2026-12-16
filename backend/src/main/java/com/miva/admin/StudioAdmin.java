@@ -27,6 +27,8 @@ import com.miva.domain.BookingRepository;
 import com.miva.domain.BookingStatus;
 import com.miva.domain.ClassCategory;
 import com.miva.domain.ClassCategoryRepository;
+import com.miva.domain.ClassImage;
+import com.miva.domain.ClassImageRepository;
 import com.miva.domain.ClassSchedule;
 import com.miva.domain.ClassScheduleRepository;
 import com.miva.domain.ClassSessionRepository;
@@ -57,13 +59,16 @@ public class StudioAdmin {
     private final RegistrationMonthRepository openMonths;
     private final AppUserRepository users;
     private final BookingRepository bookings;
+    private final ClassImageRepository images;
     private final Clock clock;
 
     public StudioAdmin(DanceClassRepository classes, ClassCategoryRepository categories,
                        ClassScheduleRepository schedules, ClassSessionRepository sessions,
                        InstructorRepository instructors, RegistrationMonthRepository openMonths,
-                       AppUserRepository users, BookingRepository bookings, ObjectProvider<Clock> clock) {
+                       AppUserRepository users, BookingRepository bookings, ClassImageRepository images,
+                       ObjectProvider<Clock> clock) {
         this.bookings = bookings;
+        this.images = images;
         this.classes = classes;
         this.categories = categories;
         this.schedules = schedules;
@@ -111,6 +116,7 @@ public class StudioAdmin {
         c.setPrice(form.price());
         c.setPrice4Classes(form.price4Classes());
         c.setActive(form.active());
+        c.setRegisterMixed(Boolean.TRUE.equals(form.registerMixed()));
         setSpanish(c, form);
         c.setSortOrder(classes.maxSortOrder() + 1);
         classes.save(c);
@@ -133,6 +139,9 @@ public class StudioAdmin {
             c.setPrice4Classes(form.price4Classes());
         }
         c.setActive(form.active());
+        if (form.registerMixed() != null) {
+            c.setRegisterMixed(form.registerMixed());
+        }
         setSpanish(c, form);
         log.info("ADMIN <{}> updated class '{}' ({})", adminEmail, c.getName(), c.getSlug());
         return toAdmin(c);
@@ -169,6 +178,29 @@ public class StudioAdmin {
         log.info("ADMIN <{}> deleted class '{}' ({}) and its {} bookings", adminEmail, usage.name(), slug,
                 deletedBookings);
         return usage;
+    }
+
+    /** Sets or replaces the photo on the class's card; the website shows it right away. */
+    public AdminClass setPhoto(long id, ClassPhoto photo, String adminEmail) {
+        DanceClassEntity c = danceClass(id);
+        images.findById(id).ifPresentOrElse(
+                image -> image.replace(photo.contentType(), photo.data()),
+                () -> images.save(new ClassImage(id, photo.contentType(), photo.data())));
+        c.setImageUpdatedAt(clock.instant());
+        log.info("ADMIN <{}> set the photo of '{}' ({}, {} KB)", adminEmail, c.getName(), photo.contentType(),
+                photo.data().length / 1024);
+        return toAdmin(c);
+    }
+
+    /** Takes the photo off the class's card. */
+    public AdminClass removePhoto(long id, String adminEmail) {
+        DanceClassEntity c = danceClass(id);
+        images.findById(id).ifPresent(images::delete);
+        if (c.getImageUpdatedAt() != null) {
+            c.setImageUpdatedAt(null);
+            log.info("ADMIN <{}> removed the photo of '{}'", adminEmail, c.getName());
+        }
+        return toAdmin(c);
     }
 
     // ---------------------------------------------------------------- categories
@@ -356,6 +388,7 @@ public class StudioAdmin {
         return new AdminClass(c.getId(), c.getSlug(), c.getName(), c.getCategory().getId(), c.getCategory().getName(),
                 c.getDescription(), c.getLevel(), c.getDurationMin(), c.getDefaultCapacity(), c.getPrice(),
                 c.getPrice4Classes(), c.isActive(),
-                c.getSortOrder(), slots, c.getNameEs(), c.getDescriptionEs(), c.getLevelEs());
+                c.getSortOrder(), slots, c.getNameEs(), c.getDescriptionEs(), c.getLevelEs(), c.getImageUrl(),
+                c.isRegisterMixed());
     }
 }

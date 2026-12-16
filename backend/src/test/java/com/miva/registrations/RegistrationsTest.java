@@ -509,7 +509,7 @@ class RegistrationsTest {
     }
 
     @Test
-    void mixedRegistrationCountsTheFourDatesPerClass() {
+    void classesWithDifferentPricesAreNotBundledTogether() {
         setPrices("bachata", "20.00", "16.00");
         setPrices("ballet", "25.00", "21.00");
         List<ClassDate> bachata = allBookableDates("bachata");
@@ -518,7 +518,7 @@ class RegistrationsTest {
         // Ana has taken both classes before, so no free dates
         mixed.register(ana(bachata.getLast(), ballet.getLast()));
 
-        // 4 Bachata dates, but only 2 Ballet ones: 6 dates in all doesn't give Ballet the 4-class rate
+        // 4 Bachata dates, but only 2 Ballet ones (another price): 6 dates in all doesn't give Ballet the 4-class rate
         RegistrationResponse response = mixed.register(withPaidOk(ana(bachata.get(0), bachata.get(1), bachata.get(2),
                 bachata.get(3), ballet.get(0), ballet.get(1))));
 
@@ -527,6 +527,61 @@ class RegistrationsTest {
         assertThat(response.dates()).filteredOn(d -> d.className().equals("Bachata")).extracting(BookedDate::rate)
                 .containsOnly(Rate.FOUR_CLASS_RATE);
         assertThat(response.total()).isEqualByComparingTo("114.00");   // 4 x 16 + 2 x 25
+    }
+
+    @Test
+    void anyFourDatesOfSamePricedClassesAreABundle() {
+        setPrices("bachata", "20.00", "16.00");
+        setPrices("ballet", "20", "16");   // same prices, written differently
+        List<ClassDate> bachata = allBookableDates("bachata");
+        List<ClassDate> ballet = allBookableDates("ballet");
+        mixed.register(ana(bachata.getLast(), ballet.getLast()));   // no free dates left
+
+        // 2 Bachata + 2 Ballet = one bundle of 4 at the 4-class rate
+        RegistrationResponse response = mixed.register(withPaidOk(ana(bachata.get(0), bachata.get(1),
+                ballet.get(0), ballet.get(1))));
+
+        assertThat(response.dates()).extracting(BookedDate::rate).containsOnly(Rate.FOUR_CLASS_RATE);
+        assertThat(response.dates()).extracting(BookedDate::bundle).containsOnly(1);
+        assertThat(response.total()).isEqualByComparingTo("64.00");
+        // The 4 bookings share one bundle id, so the admin page shows them on one line
+        Long anaId = students.findByEmailIgnoreCase("ana.reg@example.com").orElseThrow().getId();
+        Map<UUID, Long> perBundle = bookings.findByStudentIdOrderByBookedAtDesc(anaId).stream()
+                .filter(b -> b.getBundleId() != null)
+                .collect(Collectors.groupingBy(Booking::getBundleId, Collectors.counting()));
+        assertThat(perBundle.values()).containsExactly(4L);
+    }
+
+    @Test
+    void sameRegularPriceButAnotherFourClassRateIsNotBundled() {
+        setPrices("bachata", "20.00", "16.00");
+        setPrices("ballet", "20.00", "15.00");
+        List<ClassDate> bachata = allBookableDates("bachata");
+        List<ClassDate> ballet = allBookableDates("ballet");
+        mixed.register(ana(bachata.getLast(), ballet.getLast()));
+
+        Quote quote = mixed.quote(new QuoteRequest(picks(bachata.get(0), bachata.get(1), ballet.get(0), ballet.get(1)),
+                "ana.reg@example.com"));
+
+        assertThat(quote.dates()).extracting(BookedDate::rate).containsOnly(Rate.REGULAR);
+        assertThat(quote.total()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    void freeFirstClassesAreLeftOutOfMixedBundles() {
+        setPrices("bachata", "20.00", "16.00");
+        setPrices("ballet", "20.00", "16.00");
+        List<ClassDate> bachata = allBookableDates("bachata");
+        List<ClassDate> ballet = allBookableDates("ballet");
+
+        // New student: each class's first date is free; the other 4 (2 + 2) are a bundle
+        Quote quote = mixed.quote(new QuoteRequest(picks(bachata.get(0), bachata.get(1), bachata.get(2),
+                ballet.get(0), ballet.get(1), ballet.get(2)), "new.student@example.com"));
+
+        assertThat(quote.dates()).filteredOn(d -> d.rate() == Rate.FREE_FIRST_CLASS).hasSize(2);
+        assertThat(quote.dates()).filteredOn(d -> d.rate() == Rate.FOUR_CLASS_RATE)
+                .extracting(BookedDate::bundle).containsOnly(1).hasSize(4);
+        assertThat(quote.total()).isEqualByComparingTo("64.00");
     }
 
     @Test

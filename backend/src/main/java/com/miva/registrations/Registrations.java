@@ -64,7 +64,7 @@ public class Registrations {
     /** "code" of the 409 problem detail sent when the student's free first class of a class is used. */
     public static final String FREE_CLASS_USED = "FREE_CLASS_USED";
 
-    /** Size of a bundle: each full group of this many dates of one class costs price_4_classes per date. */
+    /** Size of a bundle: each full group of this many same-priced dates costs price_4_classes per date. */
     static final int FOUR_CLASSES = 4;
 
     /** Bookings that take a spot. */
@@ -202,13 +202,13 @@ public class Registrations {
                     Lang.t("Upload the image of your Zelle receipt once you've paid.",
                     "Sube la imagen de tu recibo de Zelle cuando hayas pagado."));
         }
-        // One id per bundle (class + bundle number), shared by its 4 bookings
-        Map<String, UUID> bundleIds = new LinkedHashMap<>();
+        // One id per bundle number, shared by its 4 bookings (which may be of different classes)
+        Map<Integer, UUID> bundleIds = new LinkedHashMap<>();
         for (int i = 0; i < spots.size(); i++) {
             Spot spot = spots.get(i);
             BookedDate line = priced.get(i);
             UUID bundleId = line.bundle() == null ? null : bundleIds.computeIfAbsent(
-                    spot.pick().danceClass().getId() + "#" + line.bundle(), k -> UUID.randomUUID());
+                    line.bundle(), k -> UUID.randomUUID());
             Booking booking = spot.previous();
             if (booking == null) {
                 booking = new Booking(spot.session(), student, clock.instant());
@@ -252,35 +252,58 @@ public class Registrations {
     }
 
     /**
-     * Prices picks (soonest first), class by class, in bundles of 4:
-     *  - each full group of 4 dates of a class (in date order) is a bundle: its dates cost
-     *    price_4_classes each. 5 dates = a bundle of 4 + 1 at the regular price; 8 dates = 2 bundles;
-     *  - leftover dates (fewer than 4) cost dance_class.price;
-     *  - first registration in a class (its free first class isn't used yet): the earliest date is free
-     *    and does NOT count towards a bundle. So 4 dates = free + 3 at the regular price, and
+     * Prices picks (soonest first) in bundles of 4:
+     *  - dates of classes with the same price AND the same price_4_classes can be bundled together, in any
+     *    combination (e.g. 2 Bachata + 2 Salsa when both are $20 / $16 for 4). Within each such price
+     *    group, every full group of 4 dates (in date order) is a bundle: its dates cost price_4_classes
+     *    each. 5 dates = a bundle of 4 + 1 at the regular price; 8 dates = 2 bundles;
+     *  - leftover dates (fewer than 4 in their price group) cost dance_class.price;
+     *  - first registration in a class (its free first class isn't used yet): that class's earliest date
+     *    is free and does NOT count towards a bundle. So 4 dates = free + 3 at the regular price, and
      *    5 dates = free + a bundle of 4.
+     * Bundles are numbered 1, 2, ... across the whole registration, in order of their first date.
      * A class without a 4-class rate has no bundles; a missing price gives null ("to be confirmed").
      */
     private static List<BookedDate> priceOf(List<Pick> picks, List<Long> freeClassUsedIds) {
-        Map<Long, Long> datesPerClass = picks.stream()
-                .collect(Collectors.groupingBy(p -> p.danceClass().getId(), Collectors.counting()));
-        Map<Long, Integer> seenPerClass = new LinkedHashMap<>();
+        // The free dates: each first-time class's earliest pick
+        List<Pick> free = new ArrayList<>();
+        Map<Long, Boolean> seenClass = new LinkedHashMap<>();
+        for (Pick pick : picks) {
+            Long classId = pick.danceClass().getId();
+            if (seenClass.putIfAbsent(classId, true) == null && !freeClassUsedIds.contains(classId)) {
+                free.add(pick);
+            }
+        }
+
+        // The paid dates that can be bundled, by price group (regular price + 4-class rate), soonest first
+        Map<String, List<Pick>> byPriceGroup = new LinkedHashMap<>();
+        for (Pick pick : picks) {
+            DanceClassEntity c = pick.danceClass();
+            if (!free.contains(pick) && c.getPrice4Classes() != null) {
+                byPriceGroup.computeIfAbsent(priceGroup(c), k -> new ArrayList<>()).add(pick);
+            }
+        }
+        // Each full group of 4 is a bundle; numbered by its first date
+        List<List<Pick>> bundles = new ArrayList<>();
+        for (List<Pick> group : byPriceGroup.values()) {
+            for (int start = 0; start + FOUR_CLASSES <= group.size(); start += FOUR_CLASSES) {
+                bundles.add(group.subList(start, start + FOUR_CLASSES));
+            }
+        }
+        bundles.sort(Comparator.comparing(b -> b.getFirst().startsAt()));
+        Map<Pick, Integer> bundleOf = new LinkedHashMap<>();
+        for (int i = 0; i < bundles.size(); i++) {
+            int number = i + 1;
+            bundles.get(i).forEach(p -> bundleOf.put(p, number));
+        }
+
         List<BookedDate> priced = new ArrayList<>();
         for (Pick pick : picks) {
             DanceClassEntity c = pick.danceClass();
-            int index = seenPerClass.merge(c.getId(), 1, Integer::sum) - 1;   // 0 = this class's first date
-            boolean firstTime = !freeClassUsedIds.contains(c.getId());
-            // The free date is left out of the bundles: count and place the paid dates only
-            int skipped = firstTime ? 1 : 0;
-            long paidDates = datesPerClass.get(c.getId()) - skipped;
-            long inBundles = paidDates / FOUR_CLASSES * FOUR_CLASSES;
-            int paidIndex = index - skipped;   // -1 = the free date
-            Integer bundle = c.getPrice4Classes() != null && paidIndex >= 0 && paidIndex < inBundles
-                    ? paidIndex / FOUR_CLASSES + 1 : null;
-
+            Integer bundle = bundleOf.get(pick);
             Rate rate;
             BigDecimal price;
-            if (firstTime && index == 0) {
+            if (free.contains(pick)) {
                 rate = Rate.FREE_FIRST_CLASS;
                 price = BigDecimal.ZERO.setScale(2);
             } else if (bundle != null) {
@@ -294,6 +317,16 @@ public class Registrations {
                     Lang.name(c), price, rate, bundle));
         }
         return priced;
+    }
+
+    /** Classes with the same key can share a bundle: same regular price and same 4-class rate ("20|16"). */
+    private static String priceGroup(DanceClassEntity c) {
+        return amount(c.getPrice()) + "|" + amount(c.getPrice4Classes());
+    }
+
+    /** 20.00 and 20 give the same text; null = "?" (no price set). */
+    private static String amount(BigDecimal value) {
+        return value == null ? "?" : value.stripTrailingZeros().toPlainString();
     }
 
     /** Sum of the prices; null when any is unknown. */

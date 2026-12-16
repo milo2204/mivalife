@@ -43,7 +43,7 @@ const TOPICS: Topic[] = [
       {
         question: "What is a 4-class bundle?",
         answer:
-          "When you book 4 dates of the same class, those 4 classes are charged at the lower 4-class rate shown on each class. The site groups them for you automatically; you'll see the bundle and its total before you pay.",
+          "When you book 4 dates of classes with the same price, in any combination (the same class 4 times, or a mix of classes), those 4 classes are charged at the lower 4-class rate. The site groups them for you automatically; you'll see the bundle and its total before you pay.",
       },
       {
         question: "What happens if a class is full?",

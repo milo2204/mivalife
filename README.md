@@ -154,6 +154,11 @@ The script stops before uploading anything if the TypeScript check or the Java t
 Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) to:
 
 - add classes, edit them, or hide them from the website;
+- give each class a photo for its card on the website (**Add photo** / **Change photo** / **Remove photo**,
+  `classes.manage`). The page shrinks the photo (at most 1600 px, JPEG) before sending it, so a phone
+  photo is fine; JPEG, PNG and WEBP are accepted (HEIC only from Safari, which can convert it), at most
+  5 MB. The card shows it cropped to 3:2, so a landscape photo works best. Photos are kept in the
+  database (table `class_image`), so they are in its backups and need no extra folder on the server;
 - delete a class for good (**Delete**, `classes.manage`). A confirmation shows how many students
   registered and how many paid. Deleting removes the class, its weekly times, its dates and **every
   booking for it, paid ones included**; it can't be undone. Students themselves stay. To take a class off
@@ -175,7 +180,7 @@ Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) t
   the studio or through Zelle). Unticking goes back to "not checked" without an email. The student's row
   sums it up in **Payment check** (e.g. "2 paid · 1 not checked"). Saved per booking in
   `booking.payment_status`. Classes bought as a 4-class bundle are one line ("4-class bundle", its 4
-  dates and the bundle's total) with one Paid / Not paid for all of them, and one email. The server
+  dates and the bundle's total; a bundle can mix classes with the same prices, e.g. "Bachata + Salsa") with one Paid / Not paid for all of them, and one email. The server
   enforces it: marking any class of a bundle marks all its classes (not cancelled ones) and sends one email. Bookings
   share `booking.bundle_id` when they're in the same bundle; bookings made before this existed show one
   line per date.

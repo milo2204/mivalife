@@ -1,4 +1,4 @@
-import { groupCosts, money, totalText } from "../pricing";
+import { bundlesOf, money, totalText } from "../pricing";
 import { longDate, shortDate } from "../components/calendarDates";
 import { useLang } from "../i18n";
 import type { BookedDate } from "../types";
@@ -29,12 +29,13 @@ interface SummaryColumnsProps {
 
 /**
  * The two columns of the payment page and the registration summary. Left: the classes.
- * Right: what they cost. Only when the student picked 4 dates of the same class are those shown as a
- * bundle with its subtotal; every other date is listed plainly (class, date, price). Total at the bottom.
+ * Right: what they cost. Each 4-class bundle (4 dates of classes with the same prices) is shown with its
+ * subtotal; every other date is listed plainly (class, date, price). Total at the bottom.
  */
 export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
   const { t } = useLang();
-  const costs = groupCosts(dates);
+  const classNames = [...new Set(dates.map((d) => d.className))];
+  const bundles = bundlesOf(dates);
   const singles = dates.filter((d) => d.bundle === null);
 
   return (
@@ -42,7 +43,7 @@ export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
       {/* Left: the classes */}
       <section className="summary__panel" aria-labelledby="summary-classes">
         <h2 id="summary-classes">{t.summary.classes}</h2>
-        {costs.map(({ className }) => {
+        {classNames.map((className) => {
           const classDates = dates.filter((d) => d.className === className);
           return (
             <div key={className} className="summary__class">
@@ -66,25 +67,24 @@ export default function SummaryColumns({ dates, total }: SummaryColumnsProps) {
       <section className="summary__panel summary__panel--cost" aria-labelledby="summary-cost">
         <h2 id="summary-cost">{t.summary.cost}</h2>
         <div className="summary__costs">
-          {/* Only full groups of 4 dates of one class are bundled */}
-          {costs.flatMap((c) =>
-            c.bundles.map((b) => (
-              <div key={`${c.className}-${b.number}`} className="bundle">
-                <p className="bundle__title">
-                  {c.className} · {t.summary.bundle(c.bundles.length > 1 ? b.number : null)}
-                </p>
-                <ul className="cost-lines">
-                  {b.dates.map((d) => (
-                    <CostLine key={d.startsAt} d={d} />
-                  ))}
-                </ul>
-                <p className="bundle__subtotal">
-                  <span>{t.summary.subtotal}</span>
-                  <strong>{b.subtotal === null ? t.summary.toConfirm : money(b.subtotal)}</strong>
-                </p>
-              </div>
-            )),
-          )}
+          {/* Full groups of 4 same-priced dates; a mixed bundle names the class on each line */}
+          {bundles.map((b) => (
+            <div key={b.number} className="bundle">
+              <p className="bundle__title">
+                {b.className && `${b.className} · `}
+                {t.summary.bundle(bundles.length > 1 ? b.number : null)}
+              </p>
+              <ul className="cost-lines">
+                {b.dates.map((d) => (
+                  <CostLine key={`${d.startsAt}-${d.className}`} d={d} withClass={b.className === null} />
+                ))}
+              </ul>
+              <p className="bundle__subtotal">
+                <span>{t.summary.subtotal}</span>
+                <strong>{b.subtotal === null ? t.summary.toConfirm : money(b.subtotal)}</strong>
+              </p>
+            </div>
+          ))}
           {/* Everything else: one list of all the other picked classes, soonest first */}
           {singles.length > 0 && (
             <ul className="cost-lines">

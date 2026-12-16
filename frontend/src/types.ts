@@ -12,12 +12,22 @@ export interface DanceClass {
   schedule: string[];
   /** the same weekly times, with spots left and capacity of each one's next date */
   slots: ClassSlot[];
+  /** the card's photo, e.g. "/api/classes/bachata/image?v=1803992400000"; null = none */
+  imageUrl: string | null;
+  /** the card's button (set on the admin page): true = "Register mixed classes" (every class), false = "Register" */
+  registerMixed: boolean;
 }
 
 /** backend: com.miva.classes.ClassSlot */
 export interface ClassSlot {
   /** "Tue 7:30 PM" */
   label: string;
+  /** "TUESDAY" */
+  day: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+  /** "19:30:00" (24-hour, studio time) */
+  startTime: string;
+  /** start + the time's length, e.g. "20:30:00" */
+  endTime: string;
   /** "2026-12-08", or null if this time has no date in the coming weeks */
   nextDate: string | null;
   /** spots left on nextDate (0 = full), null without a next date */
@@ -124,8 +134,9 @@ export type PaymentMethod = "IN_PERSON" | "ZELLE";
 
 /**
  * backend: com.miva.registrations.Rate. Which price a date gets:
- * the first class of a class is free; each full group of 4 dates of a class in one registration
- * (a bundle) gets the 4-class rate per date; leftover dates get the regular price.
+ * the first class of a class is free; each full group of 4 dates in one registration of classes with
+ * the same price and 4-class rate (a bundle, any mix of those classes) gets the 4-class rate per date;
+ * leftover dates get the regular price.
  */
 export type Rate = "FREE_FIRST_CLASS" | "FOUR_CLASS_RATE" | "REGULAR";
 
@@ -138,7 +149,7 @@ export interface BookedDate {
   /** US dollars, e.g. 16; null = the class has no price set yet */
   price: number | null;
   rate: Rate;
-  /** which 4-class bundle of its class this date is in (1, 2, ...); null = not in a bundle */
+  /** which 4-class bundle of the registration this date is in (1, 2, ...; may mix same-priced classes); null = not in a bundle */
   bundle: number | null;
 }
 

@@ -5,6 +5,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,8 +15,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.miva.domain.PaymentStatus;
@@ -37,6 +40,8 @@ import jakarta.validation.Valid;
  *   DELETE /api/admin/categories/{id}                delete an empty category     classes.manage
  *   GET    /api/admin/classes/{id}/usage            registrations a delete would remove  classes.manage
  *   DELETE /api/admin/classes/{id}                   delete a class and all its bookings  classes.manage
+ *   POST   /api/admin/classes/{id}/image             set the card's photo (multipart "image")  classes.manage
+ *   DELETE /api/admin/classes/{id}/image             remove the card's photo      classes.manage
  *   POST   /api/admin/classes/{id}/schedules         add a weekly time            schedules.manage
  *   DELETE /api/admin/schedules/{id}                 remove a weekly time         schedules.manage
  *   GET    /api/admin/registration-months            months and whether they're open
@@ -176,6 +181,20 @@ public class AdminController {
     @PreAuthorize(CLASSES)
     public ClassUsage deleteClass(@PathVariable long id, @AuthenticationPrincipal StudioUser user) {
         return admin.deleteClass(id, user.getUsername());
+    }
+
+    /** Sets or replaces the photo on the class's card: a JPEG, PNG or WEBP of at most 5 MB. */
+    @PostMapping(path = "/classes/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(CLASSES)
+    public AdminClass setPhoto(@PathVariable long id, @RequestPart(name = "image", required = false) MultipartFile image,
+                               @AuthenticationPrincipal StudioUser user) {
+        return admin.setPhoto(id, ClassPhoto.from(image), user.getUsername());
+    }
+
+    @DeleteMapping("/classes/{id}/image")
+    @PreAuthorize(CLASSES)
+    public AdminClass removePhoto(@PathVariable long id, @AuthenticationPrincipal StudioUser user) {
+        return admin.removePhoto(id, user.getUsername());
     }
 
     @PostMapping("/classes/{id}/schedules")

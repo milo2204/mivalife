@@ -25,6 +25,7 @@ export default function ClassEditor({ initial, options, onSave, onCancel }: Clas
     nameEs: initial?.nameEs ?? "",
     descriptionEs: initial?.descriptionEs ?? "",
     levelEs: initial?.levelEs ?? "",
+    registerMixed: initial?.registerMixed ?? false,
   }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -191,6 +192,31 @@ export default function ClassEditor({ initial, options, onSave, onCancel }: Clas
             rows={3}
             lang="es"
           />
+        </label>
+      </fieldset>
+      <fieldset className="form__full admin-card-button">
+        <legend>Button on the class card</legend>
+        <label className="admin-check">
+          <input
+            type="radio"
+            name="registerMixed"
+            checked={!form.registerMixed}
+            onChange={() => set("registerMixed", false)}
+          />
+          <span>
+            Register <span className="muted">(opens this class's calendar only)</span>
+          </span>
+        </label>
+        <label className="admin-check">
+          <input
+            type="radio"
+            name="registerMixed"
+            checked={form.registerMixed}
+            onChange={() => set("registerMixed", true)}
+          />
+          <span>
+            Register mixed classes <span className="muted">(opens one calendar with every class)</span>
+          </span>
         </label>
       </fieldset>
       <label className="form__full admin-check">

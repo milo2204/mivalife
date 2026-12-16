@@ -12,6 +12,7 @@ Memberships, class packs and payments are not part of it yet.
 erDiagram
     class_category ||--o{ dance_class : groups
     dance_class ||--o{ class_schedule : "weekly slots"
+    dance_class ||--o| class_image : "card photo"
     instructor |o--o{ class_schedule : "usually teaches"
     dance_class ||--o{ class_session : "dated occurrences"
     class_schedule |o--o{ class_session : generates
@@ -32,6 +33,7 @@ erDiagram
 |---|---|---|
 | [`class_category`](#class_category) | `ClassCategory` | Groups shown as website filters ("Barre & Ballet", "Latin & Urban") |
 | [`dance_class`](#dance_class) | `DanceClassEntity` | A class style; `slug` is the id the API uses (`/api/classes/bachata`) |
+| [`class_image`](#class_image) | `ClassImage` | The photo on a class's card, if it has one |
 | [`instructor`](#instructor) | `Instructor` | People who teach |
 | [`class_schedule`](#class_schedule) | `ClassSchedule` | Weekly recurring slot and its usual instructor |
 | [`class_session`](#class_session) | `ClassSession` | One dated class, the thing students book |
@@ -127,6 +129,8 @@ A class style the studio teaches. The website shows every class with `active = t
 | `active` | BOOLEAN | yes | `true` | `false` hides the class from the website |
 | `sort_order` | INTEGER | yes | `0` | Order on the website (lowest first) |
 | `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
+| `image_updated_at` | TIMESTAMP WITH TIME ZONE | no | | When the card's photo (`class_image`) was last uploaded; NULL = no photo. Part of the photo's address (`/api/classes/bachata/image?v=…`), so browsers load a new photo as soon as it changes |
+| `register_mixed` | BOOLEAN | yes | `false` | The class card's button on the website, set on the admin page (Classes → Edit, "Button on the class card"): `FALSE` = **Register** (this class's calendar only), `TRUE` = **Register mixed classes** (one calendar with every class). Migration V17 |
 
 ```sql
 -- Create
@@ -167,6 +171,30 @@ UPDATE dance_class SET active = false WHERE slug = 'salsa';
 -- Delete (only works while the class has no time slots or sessions)
 DELETE FROM dance_class
 WHERE slug = 'salsa';
+```
+
+## class_image
+
+The photo on a class's card, uploaded on the admin page (Classes → Add photo). At most one per class.
+Kept apart from `dance_class` so the class list never loads the image itself. Deleting the class
+deletes its photo (`ON DELETE CASCADE`). The website loads it from `/api/classes/{slug}/image`.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `dance_class_id` | BIGINT | yes | | Primary key; points to `dance_class.id` |
+| `content_type` | VARCHAR(30) | yes | | `image/jpeg`, `image/png` or `image/webp`, checked from the file's bytes |
+| `data` | BYTEA | yes | | The image, at most 5 MB (usually much less: the admin page shrinks it) |
+
+```sql
+-- Which classes have a photo, and how big
+SELECT dc.slug, ci.content_type, pg_size_pretty(length(ci.data)::bigint) AS size, dc.image_updated_at
+FROM class_image ci
+JOIN dance_class dc ON dc.id = ci.dance_class_id
+ORDER BY dc.sort_order;
+
+-- Remove a photo (do both, so the website stops asking for it)
+DELETE FROM class_image WHERE dance_class_id = (SELECT id FROM dance_class WHERE slug = 'salsa');
+UPDATE dance_class SET image_updated_at = NULL WHERE slug = 'salsa';
 ```
 
 ---
@@ -452,13 +480,15 @@ A student's spot in a class session. Also holds the waitlist.
 | `checked_in_at` | TIMESTAMP WITH TIME ZONE | no | | Filled in when the student arrives |
 | `price` | NUMERIC(8,2) | no | | What this date costs the student in US dollars, worked out when booked (see **Prices** below); kept so later price changes don't change past bookings. NULL = booked before migration V6, or the class had no price set |
 | `payment_method` | VARCHAR(20) | no | | How the student will pay, chosen on the payment page: `IN_PERSON` or `ZELLE`. NULL = nothing to pay (only free first classes), or booked before migration V7 |
-| `bundle_id` | UUID | yes | | Shared by the 4 bookings of one 4-class bundle (same class, same registration), so the admin page shows them on one line. NULL = not in a bundle, or booked before migration V10 |
+| `bundle_id` | UUID | yes | | Shared by the 4 bookings of one 4-class bundle (same registration; one class, or several classes with the same price and 4-class rate), so the admin page shows them on one line. NULL = not in a bundle, or booked before migration V10 |
 
 A student can book the same session only once.
 
-**Prices.** Each booked date is priced class by class, within one registration, in **bundles of 4**:
-each full group of 4 dates of the same class (in date order) is a bundle, and its dates cost
-`dance_class.price_4_classes` each; dates left over (fewer than 4) cost `dance_class.price`. So 5 dates
+**Prices.** Each booked date is priced within one registration, in **bundles of 4**: dates of classes
+with the same `price` **and** the same `price_4_classes` form a price group, in any combination of those
+classes (e.g. 2 Bachata + 2 Salsa when both are $20 / $16); each full group of 4 dates of a price group
+(in date order) is a bundle, and its dates cost `price_4_classes` each; dates left over (fewer than 4 in
+their price group) cost `dance_class.price`. So 5 dates
 = a bundle of 4 + 1 at the regular price, and 8 dates = 2 bundles. The student's first class of a class
 is free (`0`, see below) and, on that first registration, does **not** count towards a bundle: a new
 student's 4 dates = free + 3 at the regular price; 5 dates = free + a bundle of 4. A class without a 4-class rate has no

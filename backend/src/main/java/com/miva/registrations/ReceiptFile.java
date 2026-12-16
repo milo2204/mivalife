@@ -53,8 +53,11 @@ public record ReceiptFile(String contentType, String fileName, byte[] data) {
         return new ReceiptFile(type, "zelle-receipt." + type.substring("image/".length()), data);
     }
 
-    /** "image/png", "image/jpeg", "image/webp", "image/heic", or null when the bytes are none of these. */
-    static String imageType(byte[] d) {
+    /**
+     * "image/png", "image/jpeg", "image/webp", "image/heic", or null when the bytes are none of these.
+     * Also used for class photos (com.miva.admin.ClassPhoto).
+     */
+    public static String imageType(byte[] d) {
         if (startsWith(d, 0, 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A)) {
             return "image/png";
         }

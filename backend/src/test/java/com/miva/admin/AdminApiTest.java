@@ -36,12 +36,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.jayway.jsonpath.JsonPath;
 import com.miva.TestClock;
 import com.miva.domain.AppUser;
 import com.miva.domain.AppUserRepository;
 import com.miva.domain.Booking;
 import com.miva.domain.BookingRepository;
 import com.miva.domain.ClassCategoryRepository;
+import com.miva.domain.ClassImageRepository;
 import com.miva.domain.DanceClassEntity;
 import com.miva.domain.DanceClassRepository;
 import com.miva.domain.PaymentMethod;
@@ -79,6 +81,7 @@ class AdminApiTest {
     @Autowired private BookingRepository bookingRepository;
     @Autowired private DanceClassRepository danceClasses;
     @Autowired private StudentRegistrations studentRegistrations;
+    @Autowired private ClassImageRepository classImages;
 
     @BeforeEach
     void createUsers() {
@@ -278,6 +281,74 @@ class AdminApiTest {
                 .andExpect(status().isNotFound());
         mvc.perform(delete("/api/admin/classes/" + bachataId).session(session).with(browserCsrf()))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminSetsReplacesAndRemovesAClassPhoto() throws Exception {
+        long bachataId = danceClasses.findBySlug("bachata").orElseThrow().getId();
+        String url = "/api/admin/classes/" + bachataId + "/image";
+        byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10, 'J', 'F', 'I', 'F', 0};
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D};
+        MockHttpSession session = signIn("boss@example.com");
+
+        // No photo yet
+        mvc.perform(get("/api/classes/bachata")).andExpect(jsonPath("$.imageUrl").doesNotExist());
+        mvc.perform(get("/api/classes/bachata/image")).andExpect(status().isNotFound());
+
+        // Students can't; admins need the CSRF token
+        mvc.perform(multipart(url).file(photo("photo.jpg", jpeg)).session(signIn("stu@example.com")).with(browserCsrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart(url).file(photo("photo.jpg", jpeg)).session(session))
+                .andExpect(status().isForbidden());
+
+        // Judged by its bytes, not its name: text and HEIC (most browsers can't show it) are refused
+        mvc.perform(multipart(url).file(photo("photo.jpg", "<svg onload=alert(1)>".getBytes()))
+                        .session(session).with(browserCsrf()))
+                .andExpect(status().isBadRequest());
+        byte[] heic = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
+        mvc.perform(multipart(url).file(photo("photo.heic", heic)).session(session).with(browserCsrf()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(multipart("/api/admin/classes/999999/image").file(photo("photo.jpg", jpeg))
+                        .session(session).with(browserCsrf()))
+                .andExpect(status().isNotFound());
+
+        String jpegUrl = JsonPath.read(mvc.perform(multipart(url).file(photo("photo.jpg", jpeg))
+                                .session(session).with(browserCsrf()))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString(), "$.imageUrl");
+        assertThat(jpegUrl).startsWith("/api/classes/bachata/image?v=");
+        mvc.perform(get("/api/classes/bachata")).andExpect(jsonPath("$.imageUrl").value(jpegUrl));
+        mvc.perform(get("/api/classes")).andExpect(jsonPath("$[?(@.id == 'bachata')].imageUrl").value(hasItem(jpegUrl)));
+        var served = mvc.perform(get(jpegUrl))
+                .andExpect(status().isOk())
+                .andReturn().getResponse();
+        assertThat(served.getContentType()).isEqualTo("image/jpeg");
+        assertThat(served.getContentAsByteArray()).isEqualTo(jpeg);
+        assertThat(served.getHeader("Cache-Control")).contains("max-age=31536000", "immutable");
+
+        // Replacing it serves the new one, with the type of the new bytes
+        mvc.perform(multipart(url).file(photo("photo.jpg", png)).session(session).with(browserCsrf()))
+                .andExpect(status().isOk());
+        var replaced = mvc.perform(get("/api/classes/bachata/image")).andReturn().getResponse();
+        assertThat(replaced.getContentType()).isEqualTo("image/png");
+        assertThat(replaced.getContentAsByteArray()).isEqualTo(png);
+
+        mvc.perform(delete(url).session(session).with(browserCsrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").doesNotExist());
+        mvc.perform(get("/api/classes/bachata/image")).andExpect(status().isNotFound());
+        assertThat(classImages.findById(bachataId)).isEmpty();
+
+        // Deleting a class deletes its photo
+        mvc.perform(multipart(url).file(photo("photo.jpg", jpeg)).session(session).with(browserCsrf()))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/admin/classes/" + bachataId).session(session).with(browserCsrf()))
+                .andExpect(status().isOk());
+        assertThat(classImages.findById(bachataId)).isEmpty();
+    }
+
+    private static MockMultipartFile photo(String name, byte[] data) {
+        return new MockMultipartFile("image", name, "image/jpeg", data);
     }
 
     @Test
@@ -543,6 +614,38 @@ class AdminApiTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/classes/salsa-cubana/dates").param("month", "2027-04"))
                 .andExpect(jsonPath("$.open").value(false));
+    }
+
+    @Test
+    void adminPicksTheClassCardsRegisterButton() throws Exception {
+        MockHttpSession session = signIn("boss@example.com");
+        long latin = categories.findBySlug("latin-urban").orElseThrow().getId();
+        String form = """
+                {"name": "Salsa Cubana", "categoryId": %d, "description": "Rueda and partner work.",
+                 "level": "Beginner", "durationMin": 60, "defaultCapacity": 16, "price": 18, "price4Classes": 16,
+                 "active": true %s}
+                """;
+
+        // Added without choosing: the card shows "Register"
+        String added = mvc.perform(post("/api/admin/classes").session(session).with(browserCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(form.formatted(latin, "")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.registerMixed").value(false))
+                .andReturn().getResponse().getContentAsString();
+        long classId = Long.parseLong(added.replaceAll("(?s)^\\{\"id\":(\\d+).*", "$1"));
+        mvc.perform(get("/api/classes/salsa-cubana")).andExpect(jsonPath("$.registerMixed").value(false));
+
+        // Switched to "Register mixed classes"
+        mvc.perform(put("/api/admin/classes/{id}", classId).session(session).with(browserCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(form.formatted(latin, ", \"registerMixed\": true")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registerMixed").value(true));
+        mvc.perform(get("/api/classes/salsa-cubana")).andExpect(jsonPath("$.registerMixed").value(true));
+
+        // An edit that doesn't send it keeps the choice
+        mvc.perform(put("/api/admin/classes/{id}", classId).session(session).with(browserCsrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(form.formatted(latin, "")))
+                .andExpect(jsonPath("$.registerMixed").value(true));
     }
 
     @Test

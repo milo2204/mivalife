@@ -50,12 +50,10 @@ const EN = {
   card: {
     level: "Level",
     length: "Length",
+    schedule: "Schedule",
     minutes: (n: number) => `${n} min`,
-    spots: "Spots available",
-    spotsTitle: "For the next class",
-    availability: (left: number, capacity: number) =>
-      left === 0 ? `Full (0 of ${capacity})` : `${left} of ${capacity}`,
     register: "Register",
+    registerMixed: "Register mixed classes",
   },
   calendar: {
     weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -95,7 +93,7 @@ const EN = {
       `Are you sure you want to register for ${n === 1 ? "this class" : `these ${n} classes`}?`,
     working: "Working out the price…",
     total: "Total",
-    bundleNote: "Each full group of 4 dates of a class is a bundle at the 4-class rate.",
+    bundleNote: "Each group of 4 dates of classes with the same price is a bundle at the 4-class rate.",
     forWho: (name: string, email: string) => `For ${name} (${email})`,
     back: "Go back",
     yes: "Yes, register",
@@ -285,12 +283,10 @@ const ES: Dictionary = {
   card: {
     level: "Nivel",
     length: "Duración",
+    schedule: "Horario",
     minutes: (n: number) => `${n} min`,
-    spots: "Cupos disponibles",
-    spotsTitle: "Para la próxima clase",
-    availability: (left: number, capacity: number) =>
-      left === 0 ? `Llena (0 de ${capacity})` : `${left} de ${capacity}`,
     register: "Inscribirse",
+    registerMixed: "Inscribirse en varias clases",
   },
   calendar: {
     weekdays: ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"],
@@ -330,7 +326,7 @@ const ES: Dictionary = {
       `¿Seguro que quieres inscribirte en ${n === 1 ? "esta clase" : `estas ${n} clases`}?`,
     working: "Calculando el precio…",
     total: "Total",
-    bundleNote: "Cada grupo completo de 4 fechas de una clase es un paquete con la tarifa de 4 clases.",
+    bundleNote: "Cada grupo de 4 fechas de clases con el mismo precio es un paquete con la tarifa de 4 clases.",
     forWho: (name: string, email: string) => `Para ${name} (${email})`,
     back: "Volver",
     yes: "Sí, inscribirme",

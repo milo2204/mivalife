@@ -15,6 +15,9 @@ public interface DanceClassRepository extends JpaRepository<DanceClassEntity, Lo
 
     Optional<DanceClassEntity> findBySlugAndActiveTrue(String slug);
 
+    /** Hidden classes too */
+    Optional<DanceClassEntity> findBySlug(String slug);
+
     /** Every class, hidden ones too (admin page), in display order */
     List<DanceClassEntity> findAllByOrderBySortOrderAscIdAsc();
 
