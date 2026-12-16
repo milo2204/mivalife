@@ -39,5 +39,8 @@ public record ClassForm(
         // Spanish text for the website's Spanish page; empty = show the English text
         @Size(max = 100) String nameEs,
         @Size(max = 1000) String descriptionEs,
-        @Size(max = 60) String levelEs) {
+        @Size(max = 60) String levelEs,
+        // The card's button: true = "Register mixed classes", false = "Register"; null = false when adding,
+        // unchanged when editing
+        Boolean registerMixed) {
 }

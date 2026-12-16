@@ -142,6 +142,22 @@ class RegistrationMailerTest {
     }
 
     @Test
+    void summaryNamesEachClassOfAMixedBundle() {
+        List<BookedDate> dates = List.of(
+                date("2027-03-02", "Bachata", "16.00", Rate.FOUR_CLASS_RATE, 1),
+                date("2027-03-03", "Salsa", "16.00", Rate.FOUR_CLASS_RATE, 1),
+                date("2027-03-05", "Bachata", "16.00", Rate.FOUR_CLASS_RATE, 1),
+                date("2027-03-10", "Salsa", "16.00", Rate.FOUR_CLASS_RATE, 1));
+        RegistrationResponse mixed = new RegistrationResponse("registered", "Bachata and Salsa", dates,
+                new BigDecimal("64.00"), PaymentMethod.IN_PERSON, false);
+
+        String summary = RegistrationMailer.summary(mixed);
+
+        assertThat(summary).containsOnlyOnce("4-class bundle").doesNotContain("Bachata - 4-class bundle");
+        assertThat(summary).containsPattern("Salsa - Wed, Mar 3 - 7:30 PM\\s+\\$16.00");
+    }
+
+    @Test
     void inPersonSaysHowMuchToPayAtTheStudio() throws Exception {
         MimeMessage mail = mailer.studentMessage(sender, result(PaymentMethod.IN_PERSON), ana);
 

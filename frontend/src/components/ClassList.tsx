@@ -35,9 +35,6 @@ export default function ClassList({ classes, status }: ClassListProps) {
             <h2>{t.classes.title}</h2>
             {status === "ready" && classes.length > 0 && (
               <div className="section__actions">
-                <button type="button" className="btn btn--small" onClick={() => setRegisteringMixed(true)}>
-                  {t.classes.register}
-                </button>
                 <button type="button" className="btn btn--small btn--outline-light" onClick={() => setRescheduling(true)}>
                   {t.classes.reschedule}
                 </button>

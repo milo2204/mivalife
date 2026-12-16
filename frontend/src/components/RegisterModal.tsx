@@ -76,11 +76,14 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
         if (cancelled) return;
         setMonthState({ kind: "ready", data });
         if (month === undefined) setMonth(data.month);
-        // Drop picks in this month that are no longer bookable (e.g. filled up, or the month was closed)
-        const open = new Set(data.dates.filter((d) => d.spotsLeft > 0).map(pickKey));
+        // Drop picks in this month that are no longer bookable (e.g. filled up, or the month was closed),
+        // and refresh the spots left of the ones kept
+        const open = new Map(data.dates.filter((d) => d.spotsLeft > 0).map((d) => [pickKey(d), d]));
         setPicks((prev) => {
-          const kept = [...prev].filter(([key, d]) => !d.date.startsWith(`${data.month}-`) || open.has(key));
-          return kept.length === prev.size ? prev : new Map(kept);
+          const kept = [...prev]
+            .filter(([key, d]) => !d.date.startsWith(`${data.month}-`) || open.has(key))
+            .map(([key, d]): [string, ClassDate] => [key, open.get(key) ?? d]);
+          return new Map(kept);
         });
       })
       .catch((error: unknown) => {
@@ -301,20 +304,23 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
             <p className="times__label">{text.register.selected(sortedPicks.length)}</p>
             <ul className="picks__list">
               {sortedPicks.map((p) => (
-                <li key={pickKey(p)} className="pick">
-                  <span>
-                    {shortDate(p.date, locale)} · {mixed ? `${p.className} ${p.time}` : p.time}
+                <li key={pickKey(p)} className="pick-row">
+                  <span className="pick">
+                    <span>
+                      {shortDate(p.date, locale)} · {mixed ? `${p.className} ${p.time}` : p.time}
+                    </span>
+                    <button
+                      type="button"
+                      className="pick__remove"
+                      onClick={() => togglePick(p)}
+                      aria-label={text.register.remove(
+                        `${mixed ? `${p.className}, ` : ""}${longDate(p.date, locale)} ${text.calendar.at} ${p.time}`,
+                      )}
+                    >
+                      ×
+                    </button>
                   </span>
-                  <button
-                    type="button"
-                    className="pick__remove"
-                    onClick={() => togglePick(p)}
-                    aria-label={text.register.remove(
-                      `${mixed ? `${p.className}, ` : ""}${longDate(p.date, locale)} ${text.calendar.at} ${p.time}`,
-                    )}
-                  >
-                    ×
-                  </button>
+                  <span className="pick__spots">{text.calendar.spotsLeft(p.spotsLeft)}</span>
                 </li>
               ))}
             </ul>

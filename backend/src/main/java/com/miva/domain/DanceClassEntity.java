@@ -78,6 +78,14 @@ public class DanceClassEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
+    /** When the card's photo (table class_image) was last uploaded; null = the class has no photo */
+    @Column(name = "image_updated_at")
+    private Instant imageUpdatedAt;
+
+    /** The card's button: false = "Register" (this class only), true = "Register mixed classes" (every class) */
+    @Column(name = "register_mixed", nullable = false)
+    private boolean registerMixed;
+
     @OneToMany(mappedBy = "danceClass")
     @OrderBy("dayOfWeek ASC, startTime ASC")
     private List<ClassSchedule> schedules = new ArrayList<>();
@@ -109,6 +117,16 @@ public class DanceClassEntity {
     public int getSortOrder() { return sortOrder; }
     public Instant getCreatedAt() { return createdAt; }
     public List<ClassSchedule> getSchedules() { return schedules; }
+    public Instant getImageUpdatedAt() { return imageUpdatedAt; }
+    public void setImageUpdatedAt(Instant imageUpdatedAt) { this.imageUpdatedAt = imageUpdatedAt; }
+
+    /**
+     * Where the website loads the card's photo, e.g. "/api/classes/bachata/image?v=1803992400000", or null
+     * when there is none. The ?v= part changes with each upload, so browsers may keep a photo for good.
+     */
+    public String getImageUrl() {
+        return imageUpdatedAt == null ? null : "/api/classes/" + slug + "/image?v=" + imageUpdatedAt.toEpochMilli();
+    }
 
     public String getNameEs() { return nameEs; }
     public String getDescriptionEs() { return descriptionEs; }
@@ -130,5 +148,7 @@ public class DanceClassEntity {
     public void setPrice(BigDecimal price) { this.price = price; }
     public void setPrice4Classes(BigDecimal price4Classes) { this.price4Classes = price4Classes; }
     public void setActive(boolean active) { this.active = active; }
+    public boolean isRegisterMixed() { return registerMixed; }
+    public void setRegisterMixed(boolean registerMixed) { this.registerMixed = registerMixed; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
 }

@@ -34,7 +34,9 @@ function csrfToken(): string | undefined {
 
 async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // A FormData body (a file upload) is sent as multipart: the browser sets its Content-Type itself
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (method !== "GET") {
     const token = csrfToken();
     if (token) headers["X-XSRF-TOKEN"] = token;
@@ -43,7 +45,7 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
     method,
     headers,
     credentials: "same-origin",
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 
   if (!response.ok) {
@@ -86,7 +88,14 @@ export const deleteCategory = (id: number) => call<AdminCategory[]>(`/api/admin/
 export const getClassUsage =(id: number) => call<ClassUsage>(`/api/admin/classes/${id}/usage`);
 /** Deletes the class with its weekly times, dates and every registration for it. */
 export const deleteClass = (id: number) => call<ClassUsage>(`/api/admin/classes/${id}`, "DELETE");
-export const addSlot =(classId: number, form: SlotForm) =>
+/** Sets or replaces the photo on the class's card (JPEG, PNG or WEBP, at most 5 MB). */
+export const setClassPhoto = (id: number, photo: Blob) => {
+  const form = new FormData();
+  form.append("image", photo, "photo");
+  return call<AdminClass>(`/api/admin/classes/${id}/image`, "POST", form);
+};
+export const removeClassPhoto = (id: number) => call<AdminClass>(`/api/admin/classes/${id}/image`, "DELETE");
+export const addSlot = (classId: number, form: SlotForm) =>
   call<AdminClass>(`/api/admin/classes/${classId}/schedules`, "POST", form);
 export const removeSlot = (slotId: number) => call<AdminClass>(`/api/admin/schedules/${slotId}`, "DELETE");
 

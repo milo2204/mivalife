@@ -250,8 +250,8 @@ public class RegistrationMailer {
     }
 
     /**
-     * The summary page as text: the classes, then the cost (full groups of 4 dates of a class as a
-     * bundle with its subtotal, every other date on its own line) and the total.
+     * The summary page as text: the classes, then the cost (each 4-class bundle with its subtotal,
+     * every other date on its own line) and the total.
      */
     static String summary(RegistrationResponse result) {
         StringBuilder text = new StringBuilder("YOUR CLASSES\n");
@@ -265,16 +265,17 @@ public class RegistrationMailer {
         });
 
         text.append("\nCOST\n");
-        byClass.forEach((name, dates) -> {
-            Map<Integer, List<BookedDate>> bundles = new TreeMap<>();
-            dates.stream().filter(d -> d.bundle() != null)
-                    .forEach(d -> bundles.computeIfAbsent(d.bundle(), k -> new ArrayList<>()).add(d));
-            bundles.forEach((number, inBundle) -> {
-                text.append("  ").append(name).append(" - 4-class bundle")
-                        .append(bundles.size() > 1 ? " " + number : "").append('\n');
-                inBundle.forEach(d -> text.append(line("    " + d.date().format(SHORT_DATE) + " - " + d.time(), price(d))));
-                text.append(line("    Subtotal", sum(inBundle)));
-            });
+        // A bundle's 4 dates may be of different classes (same prices): then each line names its class
+        Map<Integer, List<BookedDate>> bundles = new TreeMap<>();
+        result.dates().stream().filter(d -> d.bundle() != null)
+                .forEach(d -> bundles.computeIfAbsent(d.bundle(), k -> new ArrayList<>()).add(d));
+        bundles.forEach((number, inBundle) -> {
+            boolean oneClass = inBundle.stream().map(BookedDate::className).distinct().count() == 1;
+            text.append("  ").append(oneClass ? inBundle.getFirst().className() + " - " : "").append("4-class bundle")
+                    .append(bundles.size() > 1 ? " " + number : "").append('\n');
+            inBundle.forEach(d -> text.append(line("    " + (oneClass ? "" : d.className() + " - ")
+                    + d.date().format(SHORT_DATE) + " - " + d.time(), price(d))));
+            text.append(line("    Subtotal", sum(inBundle)));
         });
         result.dates().stream().filter(d -> d.bundle() == null).forEach(d -> text.append(
                 line("  " + d.className() + " - " + d.date().format(SHORT_DATE) + " - " + d.time(), price(d))));

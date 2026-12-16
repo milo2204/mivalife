@@ -393,6 +393,16 @@ a {
   border-color: var(--olive);
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
 }
+/* The class's photo (added on the admin page): edge to edge at the top, under the olive line */
+.card__image {
+  display: block;
+  width: calc(100% + 52px);
+  max-width: none;
+  aspect-ratio: 3 / 2;
+  margin: -28px -26px 22px;
+  object-fit: cover;
+  background: var(--olive-dark);
+}
 .card p {
   margin: 0 0 16px;
   color: var(--black);
@@ -420,10 +430,6 @@ a {
 .card__meta dd {
   margin: 0;
   font-weight: 600;
-}
-/* Spots available of the next class: red when it's full */
-.card__spots--full dd {
-  color: var(--error-on-light);
 }
 .slots {
   display: flex;
@@ -706,6 +712,16 @@ a {
   background: var(--olive-dark);
   color: var(--beige);
   font: 500 0.85rem var(--sans);
+}
+/* A picked date's badge with its "3 spots left" beside it */
+.pick-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick__spots {
+  color: var(--olive-dark);
+  font: 700 0.85rem var(--sans);
 }
 .pick__remove {
   display: grid;

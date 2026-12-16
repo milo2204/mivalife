@@ -16,11 +16,14 @@ import java.util.List;
  * @param nameEs        Spanish name for the website's Spanish page; null = the English one is shown
  * @param descriptionEs Spanish description; null = the English one
  * @param levelEs       Spanish level; null = the English one
+ * @param imageUrl      where the card's photo loads from (same as on the website); null = no photo
+ * @param registerMixed the card's button: true = "Register mixed classes", false = "Register"
  */
 public record AdminClass(long id, String slug, String name, long categoryId, String categoryName,
                          String description, String level, int durationMin, int defaultCapacity,
                          BigDecimal price, BigDecimal price4Classes, boolean active, int sortOrder,
-                         List<Slot> schedules, String nameEs, String descriptionEs, String levelEs) {
+                         List<Slot> schedules, String nameEs, String descriptionEs, String levelEs,
+                         String imageUrl, boolean registerMixed) {
 
     /**
      * One weekly time.

@@ -60,6 +60,10 @@ export interface AdminClass {
   nameEs: string | null;
   descriptionEs: string | null;
   levelEs: string | null;
+  /** the card's photo (same address as on the website); null = none */
+  imageUrl: string | null;
+  /** the card's button: true = "Register mixed classes", false = "Register" */
+  registerMixed: boolean;
 }
 
 /** backend: com.miva.admin.ClassForm (POST /api/admin/classes, PUT /api/admin/classes/{id}) */
@@ -81,6 +85,8 @@ export interface ClassForm {
   nameEs: string;
   descriptionEs: string;
   levelEs: string;
+  /** the card's button: true = "Register mixed classes", false = "Register" */
+  registerMixed: boolean;
 }
 
 /** backend: com.miva.admin.SlotForm (POST /api/admin/classes/{id}/schedules) */

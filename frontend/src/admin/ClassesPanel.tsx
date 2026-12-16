@@ -3,6 +3,7 @@ import { addClass, addSlot, getClasses, getOptions, removeSlot, updateClass } fr
 import type { AdminClass, AdminOptions, AdminSlot, ClassForm, ClassUsage } from "./adminTypes";
 import { dayName, money, shortDay, time12 } from "./format";
 import ClassEditor from "./ClassEditor";
+import ClassPhotoEditor from "./ClassPhotoEditor";
 import DeleteClassModal from "./DeleteClassModal";
 import SlotEditor from "./SlotEditor";
 
@@ -30,6 +31,7 @@ function toForm(c: AdminClass): ClassForm {
     nameEs: c.nameEs ?? "",
     descriptionEs: c.descriptionEs ?? "",
     levelEs: c.levelEs ?? "",
+    registerMixed: c.registerMixed,
   };
 }
 
@@ -168,7 +170,8 @@ export default function ClassesPanel({ canEditTimes, onError }: ClassesPanelProp
                   ) : (
                     <strong>{money(c.price4Classes)} per class when taking 4</strong>
                   )}{" "}
-                  · {c.categoryName} · {c.level} · {c.durationMin} min · {c.defaultCapacity} spots · id{" "}
+                  · {c.categoryName} · {c.level} · {c.durationMin} min · {c.defaultCapacity} spots · card button:{" "}
+                  {c.registerMixed ? "Register mixed classes" : "Register"} · id{" "}
                   <code>{c.slug}</code>
                 </p>
               </div>
@@ -195,6 +198,8 @@ export default function ClassesPanel({ canEditTimes, onError }: ClassesPanelProp
                 </button>
               </div>
             </div>
+
+            <ClassPhotoEditor danceClass={c} onChange={replace} onError={onError} />
 
             {options && editing?.kind === "class" && editing.id === c.id ? (
               <ClassEditor

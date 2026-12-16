@@ -3,11 +3,22 @@ import type { ClassSlot, DanceClass } from "../types";
 import RegisterModal from "./RegisterModal";
 import { useLang } from "../i18n";
 
-/** The class's next date over all its weekly times (soonest first), or undefined if none is coming up. */
-function nextClass(slots: ClassSlot[]): ClassSlot | undefined {
-  return slots
-    .filter((s) => s.nextDate !== null && s.spotsLeft !== null)
-    .sort((a, b) => (a.nextDate ?? "").localeCompare(b.nextDate ?? ""))[0];
+const DAY_INDEX: Record<ClassSlot["day"], number> = {
+  MONDAY: 0, TUESDAY: 1, WEDNESDAY: 2, THURSDAY: 3, FRIDAY: 4, SATURDAY: 5, SUNDAY: 6,
+};
+
+/** "19:00:00" -> "7pm", "19:30:00" -> "7:30pm" */
+function shortTime(time: string): string {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}${m === 0 ? "" : `:${String(m).padStart(2, "0")}`}${h < 12 ? "am" : "pm"}`;
+}
+
+/** "Tuesday 7pm - 8pm" ("martes 7pm - 8pm" in Spanish) */
+function slotText(slot: ClassSlot, locale: string): string {
+  // January 2, 2023 was a Monday: add the weekday's index to get its name in the page's language
+  const weekday = new Date(2023, 0, 2 + DAY_INDEX[slot.day]).toLocaleDateString(locale, { weekday: "long" });
+  return `${weekday} ${shortTime(slot.startTime)} - ${shortTime(slot.endTime)}`;
 }
 
 interface ClassCardProps {
@@ -17,10 +28,11 @@ interface ClassCardProps {
 export default function ClassCard({ danceClass: c }: ClassCardProps) {
   const { t } = useLang();
   const [registering, setRegistering] = useState(false);
-  const next = nextClass(c.slots);
 
   return (
     <article className="card">
+      {/* alt="": the class's name follows right below, so the photo adds nothing for screen readers */}
+      {c.imageUrl && <img className="card__image" src={c.imageUrl} alt="" loading="lazy" decoding="async" />}
       <p className="card__category">{c.category}</p>
       <h3>{c.name}</h3>
       <p>{c.description}</p>
@@ -33,18 +45,23 @@ export default function ClassCard({ danceClass: c }: ClassCardProps) {
           <dt>{t.card.length}</dt>
           <dd>{t.card.minutes(c.durationMin)}</dd>
         </div>
-        {next && (
-          <div className={next.spotsLeft === 0 ? "card__spots card__spots--full" : "card__spots"}>
-            <dt>{t.card.spots}</dt>
-            {/* "12 of 20" or "Full (0 of 20)" */}
-            <dd title={t.card.spotsTitle}>{t.card.availability(next.spotsLeft ?? 0, next.capacity)}</dd>
+        {c.slots.length > 0 && (
+          <div>
+            <dt>{t.card.schedule}</dt>
+            {/* one line per weekly time */}
+            {c.slots.map((s) => (
+              <dd key={s.label}>{slotText(s, t.locale)}</dd>
+            ))}
           </div>
         )}
       </dl>
+      {/* The admin page picks the button: this class's calendar, or one calendar with every class */}
       <button type="button" className="btn btn--small card__register" onClick={() => setRegistering(true)}>
-        {t.card.register}
+        {c.registerMixed ? t.card.registerMixed : t.card.register}
       </button>
-      {registering && <RegisterModal danceClass={c} onClose={() => setRegistering(false)} />}
+      {registering && (
+        <RegisterModal danceClass={c.registerMixed ? undefined : c} onClose={() => setRegistering(false)} />
+      )}
     </article>
   );
 }

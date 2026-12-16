@@ -82,6 +82,7 @@ export default function PaymentConfirmModal({ change, onConfirm, onCancel }: Pay
               <ul className="bundle-dates">
                 {change.bookings.map((b) => (
                   <li key={b.id}>
+                    {new Set(change.bookings.map((x) => x.className)).size > 1 && `${b.className} · `}
                     {shortDay(b.date)} · {b.time}
                   </li>
                 ))}

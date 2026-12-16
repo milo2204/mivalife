@@ -117,6 +117,10 @@ interface ClassLine {
   key: string;
   /** bought as a 4-class bundle */
   bundle: boolean;
+  /** the class, or a bundle's classes ("Bachata + Salsa"): a bundle may mix classes of the same price */
+  className: string;
+  /** a bundle of more than one class: each date names its class */
+  mixed: boolean;
   /** soonest first */
   bookings: RegisteredBooking[];
   /** the soonest booking: class name, payment method, registration time */
@@ -141,6 +145,8 @@ function linesOf(bookings: RegisteredBooking[]): ClassLine[] {
       bookings: [b],
       first: b,
       toPay: [],
+      className: b.className,
+      mixed: false,
     };
     if (b.bundleId) bundles.set(b.bundleId, line);
     lines.push(line);
@@ -149,6 +155,9 @@ function linesOf(bookings: RegisteredBooking[]): ClassLine[] {
     line.bookings.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
     line.first = line.bookings[0] ?? line.first;
     line.toPay = line.bookings.filter((b) => b.toPay);
+    const names = [...new Set(line.bookings.map((b) => b.className))];
+    line.className = names.join(" + ");
+    line.mixed = names.length > 1;
   }
   return lines;
 }
@@ -238,7 +247,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
     setConfirming({
       change: {
         student,
-        className: line.first.className,
+        className: line.className,
         bundle: line.bundle,
         bookings: line.toPay,
         price: linePrice(line),
@@ -257,7 +266,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
     setConfirming(null);
     const first = line.first;
     const what = line.bundle
-      ? `${student.name}'s ${first.className} 4-class bundle (${linePrice(line)})`
+      ? `${student.name}'s ${line.className} 4-class bundle (${linePrice(line)})`
       : `${student.name}'s ${first.className} class on ${shortDay(first.date)} (${linePrice(line)})`;
 
     setBusy(line.key);
@@ -296,7 +305,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
         );
         setNotice(
           (line.bundle
-            ? `Deleted ${student.name}'s ${line.first.className} 4-class bundle (${result.bookings} classes).`
+            ? `Deleted ${student.name}'s ${line.className} 4-class bundle (${result.bookings} classes).`
             : `Deleted ${student.name}'s ${line.first.className} class on ${shortDay(line.first.date)}.`) +
             (result.student ? "" : ` ${student.name} has no classes left.`),
         );
@@ -499,7 +508,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                             <tbody>
                               {linesOf(bookings).map((line) => {
                                 const first = line.first;
-                                const label = line.bundle ? `${first.className} 4-class bundle` : first.className;
+                                const label = line.bundle ? `${line.className} 4-class bundle` : line.className;
                                 const check = lineStatus(line);
                                 const allCancelled = line.bookings.every((b) => b.status === "CANCELLED");
                                 const allPast = line.bookings.every((b) => new Date(b.startsAt).getTime() < now);
@@ -511,7 +520,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                     }
                                   >
                                     <td>
-                                      {first.className}
+                                      {line.className}
                                       {line.bundle && <span className="bundle-tag">4-class bundle</span>}
                                     </td>
                                     <td>
@@ -522,6 +531,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                               key={b.id}
                                               className={b.status === "CANCELLED" ? "bundle-dates--cancelled" : undefined}
                                             >
+                                              {line.mixed && `${b.className} · `}
                                               {shortDay(b.date)} · {b.time}
                                             </li>
                                           ))}
@@ -637,12 +647,13 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
         >
           <p>
             <strong>{deleting.student.name}</strong> ({deleting.student.email}):{" "}
-            {deleting.line.first.className}
+            {deleting.line.className}
             {deleting.line.bundle && " 4-class bundle, all its classes"}
           </p>
           <ul className="bundle-dates">
             {deleting.line.bookings.map((b) => (
               <li key={b.id}>
+                {deleting.line.mixed && `${b.className} · `}
                 {shortDay(b.date)} · {b.time} · {priceText(b.price)}
                 {b.toPay && ` · ${PAYMENT_CHECK[b.paymentStatus]}`}
               </li>

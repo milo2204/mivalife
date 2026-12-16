@@ -321,6 +321,22 @@ body {
   gap: 8px !important;
 }
 
+/* "Button on the class card": Register or Register mixed classes */
+.admin-card-button {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--olive);
+  border-radius: 10px;
+}
+.admin-card-button legend {
+  padding: 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 @media (max-width: 700px) {
   .form.admin-form {
     grid-template-columns: 1fr;
@@ -761,4 +777,57 @@ body {
   .privacy-result__list {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---------- Classes: the photo on a class's card ---------- */
+.class-photo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  margin: 14px 0 4px;
+}
+.class-photo__preview {
+  width: 150px;
+  aspect-ratio: 3 / 2; /* the website crops cards' photos the same way */
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--olive-dark);
+}
+.class-photo__preview--empty {
+  display: grid;
+  place-items: center;
+  border: 1px dashed rgba(128, 128, 128, 0.5);
+  background: none;
+  font-size: 0.85rem;
+  color: inherit;
+  opacity: 0.7;
+}
+.class-photo__actions {
+  display: flex;
+  flex: 1 1 240px;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.class-photo__actions label.btn {
+  cursor: pointer;
+}
+.class-photo__actions label.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+/* The file input is hidden; show its keyboard focus on the button that stands for it */
+.class-photo__actions input:focus-visible + label {
+  outline: 2px solid var(--olive);
+  outline-offset: 2px;
+}
+.class-photo__hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.class-photo__actions .notice {
+  flex-basis: 100%;
+  margin: 0;
 }

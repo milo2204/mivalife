@@ -14,6 +14,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.miva.domain.ClassImage;
+import com.miva.domain.ClassImageRepository;
 import com.miva.domain.ClassSchedule;
 import com.miva.domain.DanceClassEntity;
 import com.miva.domain.DanceClassRepository;
@@ -37,12 +39,15 @@ public class ClassCatalog {
 
     private final DanceClassRepository classes;
     private final Registrations registrations;
+    private final ClassImageRepository images;
     private final Clock clock;
 
     /** clock: the system clock unless a Clock bean exists (tests pin "today" with one). */
-    public ClassCatalog(DanceClassRepository classes, Registrations registrations, ObjectProvider<Clock> clock) {
+    public ClassCatalog(DanceClassRepository classes, Registrations registrations, ClassImageRepository images,
+                        ObjectProvider<Clock> clock) {
         this.classes = classes;
         this.registrations = registrations;
+        this.images = images;
         this.clock = clock.getIfAvailable(Clock::systemUTC);
     }
 
@@ -56,6 +61,13 @@ public class ClassCatalog {
     public Optional<DanceClass> findById(String slug) {
         LocalDate today = today();
         return classes.findBySlugAndActiveTrue(slug).map(c -> toApi(c, today));
+    }
+
+    /** The photo on a class's card, hidden classes included (the admin page shows theirs too). */
+    public Optional<ClassImage> image(String slug) {
+        return classes.findBySlug(slug)
+                .filter(c -> c.getImageUpdatedAt() != null)
+                .flatMap(c -> images.findById(c.getId()));
     }
 
     private LocalDate today() {
@@ -80,14 +92,18 @@ public class ClassCatalog {
                 Lang.level(c),
                 c.getDurationMin(),
                 current.stream().map(ClassCatalog::formatSlot).toList(),
-                slots);
+                slots,
+                c.getImageUrl(),
+                c.isRegisterMixed());
     }
 
     /** A weekly time with its next date's spots; without a next date, only its capacity. */
     private static ClassSlot slotOf(ClassSchedule s, ClassDate next) {
+        var end = s.getStartTime().plusMinutes(s.effectiveDurationMin());
         return next == null
-                ? new ClassSlot(formatSlot(s), null, null, s.effectiveCapacity())
-                : new ClassSlot(formatSlot(s), next.date(), next.spotsLeft(), next.capacity());
+                ? new ClassSlot(formatSlot(s), s.getDay(), s.getStartTime(), end, null, null, s.effectiveCapacity())
+                : new ClassSlot(formatSlot(s), s.getDay(), s.getStartTime(), end, next.date(), next.spotsLeft(),
+                        next.capacity());
     }
 
     /** e.g. "Tue 7:30 PM" */

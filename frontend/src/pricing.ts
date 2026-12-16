@@ -42,27 +42,26 @@ export function sumOf(dates: BookedDate[]): number | null {
   return Math.round(sum * 100) / 100;
 }
 
-/** A class and its 4-class bundles. */
-export interface ClassCosts {
-  className: string;
-  /** full groups of 4 dates of this class (none when fewer than 4 were picked) */
-  bundles: { number: number; dates: BookedDate[]; subtotal: number | null }[];
+/** One 4-class bundle: 4 dates of classes with the same prices (one class, or a mix). */
+export interface Bundle {
+  number: number;
+  dates: BookedDate[];
+  subtotal: number | null;
+  /** the class's name when all 4 dates are of one class; null = a mix of classes */
+  className: string | null;
 }
 
-/** Groups priced dates by class (in order of each class's first date), then by bundle. */
-export function groupCosts(dates: BookedDate[]): ClassCosts[] {
-  const byClass = new Map<string, BookedDate[]>();
-  for (const d of dates) {
-    byClass.set(d.className, [...(byClass.get(d.className) ?? []), d]);
-  }
-  return [...byClass].map(([className, classDates]) => {
-    const bundleNumbers = [...new Set(classDates.flatMap((d) => (d.bundle === null ? [] : [d.bundle])))];
+/** The priced dates' bundles, by bundle number. */
+export function bundlesOf(dates: BookedDate[]): Bundle[] {
+  const numbers = [...new Set(dates.flatMap((d) => (d.bundle === null ? [] : [d.bundle])))].sort((a, b) => a - b);
+  return numbers.map((number) => {
+    const inBundle = dates.filter((d) => d.bundle === number);
+    const names = new Set(inBundle.map((d) => d.className));
     return {
-      className,
-      bundles: bundleNumbers.map((number) => {
-        const inBundle = classDates.filter((d) => d.bundle === number);
-        return { number, dates: inBundle, subtotal: sumOf(inBundle) };
-      }),
+      number,
+      dates: inBundle,
+      subtotal: sumOf(inBundle),
+      className: names.size === 1 ? inBundle[0]!.className : null,
     };
   });
 }
