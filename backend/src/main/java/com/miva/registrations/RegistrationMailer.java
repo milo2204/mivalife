@@ -214,11 +214,14 @@ public class RegistrationMailer {
                         + "Please be attentive to your email."
                 : "You're registered! " + paymentLine(result);
         String summary = summary(result);
-        String closing = "See you at the studio. Please arrive 10 minutes early.";
+        // Not for Zelle: the registration isn't confirmed until the studio checks the payment
+        String closing = result.paymentMethod() == PaymentMethod.ZELLE
+                ? "" : "See you at the studio. Please arrive 10 minutes early.";
 
         String plain = greeting + "\n\n" + registered + "\n\n"
                 + (inPerson ? "REMINDER: " + IN_PERSON_REMINDER + "\n\n" : "")
-                + summary + "\n" + closing + "\n\nMIVA LIFE\n" + CancellationPolicy.TEXT;
+                + summary + "\n" + (closing.isEmpty() ? "" : closing + "\n\n") + "MIVA LIFE\n"
+                + CancellationPolicy.TEXT;
         String html = EmailLayout.page(
                 result.paymentMethod() == PaymentMethod.ZELLE ? "We received your request" : "You're registered!",
                 EmailLayout.p(html(greeting))
@@ -226,7 +229,7 @@ public class RegistrationMailer {
                         + (inPerson ? EmailLayout.box(inPersonReminderHtml(), EmailLayout.Tone.WARNING) : "")
                         // The summary is laid out in columns, so keep its spacing
                         + EmailLayout.columns(summary)
-                        + EmailLayout.p(html(closing))
+                        + (closing.isEmpty() ? "" : EmailLayout.p(html(closing)))
                         + EmailLayout.signature());
         mail.setText(plain, html);
         EmailLayout.addLogo(mail);

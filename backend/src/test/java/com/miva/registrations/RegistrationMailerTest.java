@@ -95,6 +95,16 @@ class RegistrationMailerTest {
                         + "Please be attentive to your email.",
                 "Bachata (5 classes)", "Tuesday, March 2 at 7:30 PM", "Bachata - 4-class bundle", "Subtotal",
                 "$64.00", "Ballet - Wed, Mar 3 - 7:30 PM", "$89.00");
+        // Not confirmed yet, so no "see you at the studio"
+        assertThat(part(mail, "text/plain")).doesNotContain("See you at the studio", "arrive 10 minutes early");
+        assertThat(part(mail, "text/html")).doesNotContain("See you at the studio", "arrive 10 minutes early");
+    }
+
+    @Test
+    void inPersonConfirmationStillSaysSeeYouAtTheStudio() throws Exception {
+        MimeMessage mail = mailer.studentMessage(sender, result(PaymentMethod.IN_PERSON), ana);
+
+        assertThat(part(mail, "text/plain")).contains("See you at the studio. Please arrive 10 minutes early.");
     }
 
     @Test

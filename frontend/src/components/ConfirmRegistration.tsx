@@ -84,7 +84,6 @@ export default function ConfirmRegistration({
             {hasFourClassRate && <p className="muted">{t.confirm.bundleNote}</p>}
           </>
         )}
-        <p className="muted">{t.confirm.forWho(name, email)}</p>
         <div className="modal__actions">
           <button type="button" className="btn btn--ghost" onClick={onCancel}>
             {t.confirm.back}
