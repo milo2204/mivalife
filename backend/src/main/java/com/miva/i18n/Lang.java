@@ -65,7 +65,8 @@ public final class Lang {
         return pick(c.getName(), c.getNameEs());
     }
 
-    private static String pick(String english, String spanish) {
+    /** Admin-typed text: the Spanish version when the page is in Spanish and one was entered, else the English. */
+    public static String pick(String english, String spanish) {
         return spanish() && spanish != null && !spanish.isBlank() ? spanish : english;
     }
 }

@@ -5,6 +5,7 @@ import { useLang } from "./i18n";
 import { useScrollToHash } from "./scrollToHash";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
+import Announcements from "./components/Announcements";
 import ClassList from "./components/ClassList";
 import ContactForm from "./components/ContactForm";
 import Footer from "./components/Footer";
@@ -40,6 +41,7 @@ export default function App() {
       <Header />
       <main>
         <Hero />
+        <Announcements />
         <ClassList classes={classes} status={status} />
         <ContactForm classes={classes} />
       </main>

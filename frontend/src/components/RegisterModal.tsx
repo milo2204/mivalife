@@ -401,8 +401,6 @@ export default function RegisterModal({ danceClass, onClose }: RegisterModalProp
           picks={sortedPicks}
           quote={quote}
           showClassNames={mixed}
-          name={`${details.firstName.trim()} ${details.lastName.trim()}`}
-          email={details.email.trim()}
           formatDate={(date) => longDate(date, locale)}
           onConfirm={goToPayment}
           onCancel={() => setSubmit({ kind: "idle" })}

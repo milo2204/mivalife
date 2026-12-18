@@ -69,6 +69,13 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- Cleans the announcements' formatted text (HTML from the admin page's editor) to a safe set of tags -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.21.1</version>
+        </dependency>
+
         <!-- /actuator/health, used to check the service on the server -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

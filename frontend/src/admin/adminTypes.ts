@@ -66,6 +66,47 @@ export interface AdminClass {
   registerMixed: boolean;
 }
 
+/** backend: com.miva.admin.AdminAnnouncement: a slide of the home page's announcements carousel */
+export interface AdminAnnouncement {
+  id: number;
+  title: string;
+  body: string | null;
+  /** Spanish text; null = the English text is shown */
+  titleEs: string | null;
+  bodyEs: string | null;
+  /** the button's text and address; both null = no button */
+  linkLabel: string | null;
+  linkLabelEs: string | null;
+  linkUrl: string | null;
+  /** "2027-03-01": first and last day shown (studio time); null = no limit */
+  startsOn: string | null;
+  endsOn: string | null;
+  /** false = hidden from the website */
+  active: boolean;
+  sortOrder: number;
+  /** SHOWING = on the website today; SCHEDULED = starts later; ENDED = past its last day; HIDDEN = not active */
+  status: "SHOWING" | "SCHEDULED" | "ENDED" | "HIDDEN";
+  /** the slide's image (same address as on the website); null = none */
+  imageUrl: string | null;
+}
+
+/** backend: com.miva.admin.AnnouncementForm (POST /api/admin/announcements, PUT /api/admin/announcements/{id}) */
+export interface AnnouncementForm {
+  title: string;
+  /** "" = none (Spanish: the English text is shown) */
+  body: string;
+  titleEs: string;
+  bodyEs: string;
+  /** both "" = no button */
+  linkLabel: string;
+  linkLabelEs: string;
+  linkUrl: string;
+  /** null = no limit */
+  startsOn: string | null;
+  endsOn: string | null;
+  active: boolean;
+}
+
 /** backend: com.miva.admin.ClassForm (POST /api/admin/classes, PUT /api/admin/classes/{id}) */
 export interface ClassForm {
   /** only when adding; empty = made from the name */
@@ -159,6 +200,7 @@ export const PERMISSIONS = {
   deleteRegistrations: "registrations.delete",
   users: "users.manage",
   privacy: "privacy.manage",
+  announcements: "announcements.manage",
 } as const;
 
 /** backend: com.miva.admin.BookingsDeleted */

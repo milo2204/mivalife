@@ -18,6 +18,20 @@ export interface DanceClass {
   registerMixed: boolean;
 }
 
+/** backend: com.miva.announcements.AnnouncementSlide: one slide of the home page's carousel */
+export interface AnnouncementSlide {
+  id: number;
+  title: string;
+  /** text under the title; null = none */
+  body: string | null;
+  /** e.g. "/api/announcements/3/image?v=1803992400000"; null = no image */
+  imageUrl: string | null;
+  /** the button's text; null = no button */
+  linkLabel: string | null;
+  /** "/#classes" or "https://…"; null = no button */
+  linkUrl: string | null;
+}
+
 /** backend: com.miva.classes.ClassSlot */
 export interface ClassSlot {
   /** "Tue 7:30 PM" */

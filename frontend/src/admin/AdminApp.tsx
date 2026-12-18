@@ -9,19 +9,21 @@ import CategoriesPanel from "./CategoriesPanel";
 import StudentsPanel from "./StudentsPanel";
 import UsersPanel from "./UsersPanel";
 import PrivacyPanel from "./PrivacyPanel";
+import AnnouncementsPanel from "./AnnouncementsPanel";
 
 /**
  * The admin page's pages: managing the studio, the class categories (/admin.html#categories), the
- * registered students (/admin.html#students), the users and roles (/admin.html#users) or privacy
+ * registered students (/admin.html#students), the home page's announcements (/admin.html#announcements), the users and roles (/admin.html#users) or privacy
  * requests (/admin.html#privacy).
  */
-type View = "studio" | "categories" | "students" | "users" | "privacy";
+type View = "studio" | "categories" | "announcements" | "students" | "users" | "privacy";
 
 function viewFromHash(): View {
   if (window.location.hash === "#users") return "users";
   if (window.location.hash === "#privacy") return "privacy";
   if (window.location.hash === "#students") return "students";
   if (window.location.hash === "#categories") return "categories";
+  if (window.location.hash === "#announcements") return "announcements";
   return "studio";
 }
 
@@ -85,6 +87,7 @@ export default function AdminApp() {
   const canSeeStudents = can(PERMISSIONS.registrations);
   const canManageUsers = can(PERMISSIONS.users);
   const canHandlePrivacy = can(PERMISSIONS.privacy);
+  const canManageAnnouncements = can(PERMISSIONS.announcements);
   // Each page needs its permission; otherwise the studio page shows
   const shown: View =
     view === "privacy" && canHandlePrivacy
@@ -95,7 +98,9 @@ export default function AdminApp() {
         ? "students"
         : view === "categories" && canManageClasses
           ? "categories"
-          : "studio";
+          : view === "announcements" && canManageAnnouncements
+            ? "announcements"
+            : "studio";
 
   return (
     <div className="admin">
@@ -118,7 +123,7 @@ export default function AdminApp() {
         </div>
       </header>
 
-      {(canSeeStudents || canManageClasses || canManageUsers || canHandlePrivacy) && (
+      {(canSeeStudents || canManageClasses || canManageUsers || canHandlePrivacy || canManageAnnouncements) && (
         <nav className="admin-nav" aria-label="Admin pages">
           <div className="admin-nav__inner">
             <a href="#" aria-current={shown === "studio" ? "page" : undefined}>
@@ -127,6 +132,11 @@ export default function AdminApp() {
             {canManageClasses && (
               <a href="#categories" aria-current={shown === "categories" ? "page" : undefined}>
                 Categories
+              </a>
+            )}
+            {canManageAnnouncements && (
+              <a href="#announcements" aria-current={shown === "announcements" ? "page" : undefined}>
+                Announcements
               </a>
             )}
             {canSeeStudents && (
@@ -150,6 +160,7 @@ export default function AdminApp() {
 
       <main className="admin-main">
         {shown === "categories" && <CategoriesPanel onError={onError} />}
+        {shown === "announcements" && <AnnouncementsPanel onError={onError} />}
         {shown === "users" && <UsersPanel me={user} onError={onError} />}
         {shown === "privacy" && <PrivacyPanel onError={onError} />}
         {shown === "students" && <StudentsPanel

@@ -12,8 +12,6 @@ interface ConfirmRegistrationProps {
   quote: QuoteState;
   /** show each date's class name (the mixed-classes calendar) */
   showClassNames: boolean;
-  name: string;
-  email: string;
   /** "2026-12-08" -> "Tuesday, December 8" */
   formatDate: (date: string) => string;
   onConfirm: () => void;
@@ -28,8 +26,6 @@ export default function ConfirmRegistration({
   picks,
   quote,
   showClassNames,
-  name,
-  email,
   formatDate,
   onConfirm,
   onCancel,

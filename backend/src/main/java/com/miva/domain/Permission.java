@@ -19,6 +19,8 @@ public class Permission {
     public static final String USERS_MANAGE = "users.manage";
     /** Privacy page: download or erase everything stored about a person (GDPR) */
     public static final String PRIVACY_MANAGE = "privacy.manage";
+    /** Announcements page: the home page's carousel slides */
+    public static final String ANNOUNCEMENTS_MANAGE = "announcements.manage";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

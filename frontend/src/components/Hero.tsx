@@ -19,7 +19,7 @@ export default function Hero() {
           </h1>
           <p className="hero__lead">{t.hero.lead}</p>
           {/* STARTING DATE -> */}
-          <h2>
+          {/*}<h2>
             <em>
               {t.hero.freeBefore}
               <b>{t.hero.free}</b>
@@ -27,7 +27,7 @@ export default function Hero() {
           </h2>
           <h3>
             <em>{t.hero.starting}</em>
-          </h3>
+          </h3>*/}
           <p><a href="#location"><svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
                <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
              </svg> {t.hero.place}</a></p>

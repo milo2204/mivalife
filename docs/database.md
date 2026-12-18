@@ -27,6 +27,7 @@ erDiagram
     student |o--o| users : "signs in as"
     instructor |o--o| users : "signs in as"
     users |o--o{ registration_month : opened
+    announcement ||--o| announcement_image : "slide image"
 ```
 
 | Table | Entity | What it holds |
@@ -45,6 +46,8 @@ erDiagram
 | [`role_permission`](#role-permission-and-role_permission) | (in `Role`) | Which permissions each role gets directly |
 | [`users`](#users) | `AppUser` | People who can sign in (the admin page), with their role |
 | [`registration_month`](#registration_month) | `RegistrationMonth` | Months open for student registration |
+| [`announcement`](#announcement-and-announcement_image) | `Announcement` | Slides of the home page's announcements carousel |
+| [`announcement_image`](#announcement-and-announcement_image) | `AnnouncementImage` | A slide's image, if it has one |
 
 ## Running the queries
 
@@ -676,7 +679,8 @@ permissions.
 STUDENT                     classes.view, registrations.create
   └─ INSTRUCTOR (inherits)  + sessions.view_roster, sessions.check_in
        └─ ADMIN (inherits)  + classes.manage, schedules.manage, registration_months.manage, users.manage,
-                              privacy.manage (V15: the admin page's Privacy page)
+                              privacy.manage (V15: the admin page's Privacy page),
+                              announcements.manage (V18: the admin page's Announcements page)
 ```
 
 | Table.column | Type | Notes |
@@ -801,6 +805,39 @@ ORDER BY month;
 -- Open / close January 2027 by hand
 INSERT INTO registration_month (month) VALUES (DATE '2027-01-01') ON CONFLICT DO NOTHING;
 DELETE FROM registration_month WHERE month = DATE '2027-01-01';
+```
+
+---
+
+## announcement and announcement_image
+
+The home page's **Announcements** carousel, above the Classes section (migration V18). Managed on the admin
+page (`/admin.html#announcements`, needs `announcements.manage`, which ADMIN has). The website
+(`GET /api/announcements`) shows the slides that are `active` and whose dates include today (studio time),
+in `sort_order`; with none, the section is left out.
+
+| Column | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | BIGSERIAL | yes | | Primary key |
+| `title` | VARCHAR(120) | yes | | The slide's heading |
+| `body` | VARCHAR(5000) | no | | Formatted text under the title, as HTML from the admin page's editor (V19). The server keeps only `p`, `br`, `strong`/`b`, `em`/`i`, `u`, `s`, `h2`, `h3`, `ul`, `ol`, `li`, `blockquote`, `hr`, `a href` (website pages, `http(s)://`, `mailto:`), and `style` limited to the palette's text colors (`span`), highlights (`mark`) and left/center/right alignment (`p`, `h2`, `h3`) before saving (`RichText`), so the website can show it as HTML. NULL = none |
+| `title_es`, `body_es` | VARCHAR | no | | Spanish text for the website's Spanish page; NULL = the English is shown |
+| `link_label`, `link_url` | VARCHAR(40), VARCHAR(500) | no | | Optional button: both or neither (checked). The URL is a page of the website (`/#classes`) or `http(s)://…`; anything else (e.g. `javascript:`) is refused |
+| `link_label_es` | VARCHAR(40) | no | | The button's Spanish text; NULL = the English |
+| `starts_on`, `ends_on` | DATE | no | | First and last day shown, both included, studio time; NULL = no limit. `ends_on` can't be before `starts_on` (checked) |
+| `active` | BOOLEAN | yes | `true` | `false` = hidden from the website, kept for later |
+| `sort_order` | INTEGER | yes | `0` | Order in the carousel, lowest first (the admin page's ↑ ↓ buttons) |
+| `image_updated_at` | TIMESTAMP WITH TIME ZONE | no | | When the image was last uploaded; NULL = none. Part of its address (`/api/announcements/3/image?v=…`) |
+| `created_at` | TIMESTAMP WITH TIME ZONE | yes | now | When the row was added |
+
+`announcement_image` works like [`class_image`](#class_image): `announcement_id` (primary key, deleted with the
+slide), `content_type` (`image/jpeg`, `image/png` or `image/webp`, checked from the bytes) and `data` (at most 5 MB).
+
+```sql
+-- What the website shows today, in order
+SELECT id, title, starts_on, ends_on FROM announcement
+WHERE active AND (starts_on IS NULL OR starts_on <= current_date) AND (ends_on IS NULL OR ends_on >= current_date)
+ORDER BY sort_order, id;
 ```
 
 ---

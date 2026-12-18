@@ -167,6 +167,16 @@ Staff sign in at **`/admin.html`** (locally: http://localhost:5173/admin.html) t
   website filters classes by. Add one (name, optional web id, order), rename or reorder it, or delete it.
   A category that still has classes can't be deleted: the page lists them, so move them to another
   category (Edit on the class) or delete them first. The web id can't change once created;
+- manage the home page's **Announcements** (`/admin.html#announcements`, `announcements.manage`, which ADMIN
+  has): the carousel above the Classes section. Each slide has a title and formatted text (two heading sizes, bold, italic, underline, strikethrough,
+  the site's text colors and highlights, left/center/right alignment, lists, quotes, divider lines, links;
+  the editor previews it like the slide; English, optional Spanish; the server keeps only those safe tags
+  and palette colors),
+  an optional image (shrunk like class photos), an optional button (text + a page of the website such as
+  `/#classes`, or a full `https://` address) and optional first/last days, so it appears and disappears by
+  itself. Hide a slide to keep it for later; ↑ ↓ set the order. With no slide showing, the section is left
+  out of the home page. The carousel plays by itself (not for visitors who prefer reduced motion), pauses
+  on hover or focus, and has a pause button, arrows, dots and swipe;
 - add and remove each class's weekly times (day, time, instructor, spots, start/end dates);
 - open months for student registration. Students can only book dates in an open month, from today
   on. Closing a month stops new registrations; bookings already made stay;

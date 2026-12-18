@@ -1,4 +1,5 @@
 import type {
+  AnnouncementSlide,
   ClassMonth,
   DanceClass,
   Inquiry,
@@ -66,6 +67,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** The announcement slides showing today, in carousel order (empty = no Announcements section). */
+export function getAnnouncements(): Promise<AnnouncementSlide[]> {
+  return request<AnnouncementSlide[]>("/api/announcements");
 }
 
 export function getClasses(): Promise<DanceClass[]> {

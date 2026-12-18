@@ -1,7 +1,9 @@
 import { ApiError } from "../api";
 import type { ProblemDetail } from "../types";
 import type {
+  AdminAnnouncement,
   AdminCategory,
+  AnnouncementForm,
   AdminClass,
   AdminOptions,
   AdminRole,
@@ -98,6 +100,23 @@ export const removeClassPhoto = (id: number) => call<AdminClass>(`/api/admin/cla
 export const addSlot = (classId: number, form: SlotForm) =>
   call<AdminClass>(`/api/admin/classes/${classId}/schedules`, "POST", form);
 export const removeSlot = (slotId: number) => call<AdminClass>(`/api/admin/schedules/${slotId}`, "DELETE");
+
+export const getAnnouncements = () => call<AdminAnnouncement[]>("/api/admin/announcements");
+export const addAnnouncement = (form: AnnouncementForm) =>
+  call<AdminAnnouncement>("/api/admin/announcements", "POST", form);
+export const updateAnnouncement = (id: number, form: AnnouncementForm) =>
+  call<AdminAnnouncement>(`/api/admin/announcements/${id}`, "PUT", form);
+export const deleteAnnouncement = (id: number) => call<void>(`/api/admin/announcements/${id}`, "DELETE");
+/** New carousel order: every slide's id, first to last. */
+export const reorderAnnouncements = (ids: number[]) =>
+  call<AdminAnnouncement[]>("/api/admin/announcements/order", "PUT", ids);
+export const setAnnouncementImage = (id: number, image: Blob) => {
+  const form = new FormData();
+  form.append("image", image, "image");
+  return call<AdminAnnouncement>(`/api/admin/announcements/${id}/image`, "POST", form);
+};
+export const removeAnnouncementImage = (id: number) =>
+  call<AdminAnnouncement>(`/api/admin/announcements/${id}/image`, "DELETE");
 
 export const getMonths = () => call<MonthStatus[]>("/api/admin/registration-months");
 export const openMonth = (month: string) =>
