@@ -128,7 +128,7 @@ export default function PrivacyPanel({ onError }: PrivacyPanelProps) {
           </dl>
 
           {found.bookings.length > 0 && (
-            <table className="slot-table">
+            <table className="slot-table stack-table">
               <thead>
                 <tr>
                   <th>Class</th>
@@ -141,11 +141,11 @@ export default function PrivacyPanel({ onError }: PrivacyPanelProps) {
               <tbody>
                 {found.bookings.map((b) => (
                   <tr key={b.id}>
-                    <td>{b.className}</td>
-                    <td>{shortInstant(b.classStartsAt)}</td>
-                    <td>{b.status.toLowerCase()}</td>
-                    <td>{b.price === null ? "-" : money(b.price)}</td>
-                    <td>
+                    <td className="stack-table__title">{b.className}</td>
+                    <td data-label="Date">{shortInstant(b.classStartsAt)}</td>
+                    <td data-label="Status">{b.status.toLowerCase()}</td>
+                    <td data-label="Price">{b.price === null ? "-" : money(b.price)}</td>
+                    <td data-label="Payment">
                       {b.paymentMethod ? b.paymentMethod.replace("_", " ").toLowerCase() : "-"}
                       {b.paymentStatus && b.paymentMethod ? `, ${b.paymentStatus.replace("_", " ").toLowerCase()}` : ""}
                     </td>

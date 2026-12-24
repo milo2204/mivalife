@@ -269,6 +269,10 @@ image of the receipt before completing.
   cost, and the receipt image attached. Reply goes to the student.
 - **To the studio** (`info@miva-life.com`), when a student chooses to pay in person: who registered,
   everything they picked (classes, dates, bundles, prices) and the amount to collect at the studio.
+- **To the studio** (`info@miva-life.com`), when someone registers for the first time (an email address
+  never registered before), whatever they pay, free first class included: "New student", with their
+  name, email, phone, how they pay and what they booked. Reply goes to the student. The website's reply
+  never says whether an email is new.
 - **To the student**, for every registration: a confirmation with the same information as the summary
   page (classes, cost with bundles, total, and how they pay).
 

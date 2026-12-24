@@ -44,6 +44,13 @@ export default function AdminApp() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // On a narrow screen the tabs scroll sideways: keep the open one in view
+  useEffect(() => {
+    document
+      .querySelector('.admin-nav [aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [view, state.kind]);
+
   const loadSession = useCallback((notice?: string) => {
     // Also gives the browser the CSRF cookie needed to sign in
     getSession()

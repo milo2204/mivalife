@@ -174,6 +174,7 @@ public class Registrations {
                 .sorted(Comparator.comparing(Pick::startsAt))
                 .toList();
 
+        boolean newStudent = students.findByEmailIgnoreCase(request.email().trim()).isEmpty();
         Student student = findOrCreateStudent(request);
         List<Spot> spots = new ArrayList<>();
         for (Pick pick : picks) {
@@ -225,7 +226,7 @@ public class Registrations {
         }
         return new RegistrationResponse("registered",
                 names(picked.values().stream().map(DanceClassEntity::getName).toList()), priced, total, payment,
-                payment == PaymentMethod.ZELLE);
+                payment == PaymentMethod.ZELLE, newStudent);
     }
 
     /**

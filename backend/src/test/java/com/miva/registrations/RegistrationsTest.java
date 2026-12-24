@@ -318,6 +318,20 @@ class RegistrationsTest {
     }
 
     @Test
+    void onlyTheFirstRegistrationIsANewStudentAndTheWebsiteNeverSeesIt() throws Exception {
+        List<ClassDate> dates = allBookableDates("bachata");
+
+        RegistrationResponse first = controller.register("bachata", ana(dates.get(0)));
+        RegistrationResponse again = controller.register("bachata", withPaidOk(ana(dates.get(1))));
+
+        assertThat(first.newStudent()).isTrue();
+        assertThat(again.newStudent()).isFalse();
+        // It would tell anyone whether an email address has registered before
+        assertThat(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(first))
+                .doesNotContain("newStudent");
+    }
+
+    @Test
     void emailMatchIgnoresCase() {
         List<ClassDate> dates = allBookableDates("bachata");
         controller.register("bachata", ana(dates.get(0)));

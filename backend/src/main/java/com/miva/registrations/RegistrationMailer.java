@@ -36,6 +36,8 @@ import jakarta.mail.internet.MimeMessage;
  *     never saved;
  *   - to the studio when the student will pay in person: everything they picked and the amount to
  *     collect at the studio;
+ *   - to the studio when someone registers for the first time (an email address never seen before):
+ *     "new student", with their contact details and what they booked, whatever they pay (also free);
  *   - to the student, a confirmation with the same information as the summary page.
  * Uses the same SMTP settings as the contact-form email (SPRING_MAIL_HOST ...); without them nothing
  * is sent. A failed email is logged: the registration stands.
@@ -75,6 +77,9 @@ public class RegistrationMailer {
         }
         if (result.paymentMethod() == PaymentMethod.IN_PERSON && !studio.isEmpty()) {
             send(sender, "in-person registration email to " + studio, () -> studioInPersonMessage(sender, result, student));
+        }
+        if (result.newStudent() && !studio.isEmpty()) {
+            send(sender, "new student email to " + studio, () -> studioNewStudentMessage(sender, result, student));
         }
         send(sender, "confirmation email to " + Masked.email(student.email()), () -> studentMessage(sender, result, student));
     }
@@ -129,6 +134,52 @@ public class RegistrationMailer {
         mail.addAttachment(receipt.fileName(), new ByteArrayResource(receipt.data()), receipt.contentType());
         EmailLayout.addLogo(mail);
         return message;
+    }
+
+    /** To the studio: someone registered for the first time; who they are and what they booked. */
+    MimeMessage studioNewStudentMessage(JavaMailSender sender, RegistrationResponse result, Student student)
+            throws MessagingException {
+        MimeMessage message = sender.createMimeMessage();
+        MimeMessageHelper mail = new MimeMessageHelper(message, true, "UTF-8");
+        mail.setTo(studio.split("\\s*,\\s*"));
+        if (!from.isEmpty()) {
+            mail.setFrom(from);
+        }
+        mail.setReplyTo(student.email());
+        mail.setSubject("New student: " + oneLine(student.name()) + ", " + oneLine(result.className()));
+        String phone = student.phone() == null || student.phone().isBlank() ? "-" : student.phone();
+        String payment = newStudentPayment(result);
+        String html = EmailLayout.page("New student",
+                EmailLayout.p("<strong>" + html(student.name()) + "</strong> registered for the first time. "
+                        + "Welcome them at their first class!")
+                        + EmailLayout.details("Name", student.name(), "Email", student.email(), "Phone", phone,
+                                "Payment", payment)
+                        + EmailLayout.columns(summary(result))
+                        + EmailLayout.note("Reply to this email to answer " + html(student.name()) + " directly."));
+        mail.setText("""
+                %s registered for the first time. Welcome them at their first class!
+
+                Name:     %s
+                Email:    %s
+                Phone:    %s
+                Payment:  %s
+
+                %s
+                --
+                Reply to this email to answer %s directly.
+                """.formatted(student.name(), student.name(), student.email(), phone, payment,
+                summary(result), student.name()) + CancellationPolicy.TEXT, html);
+        EmailLayout.addLogo(mail);
+        return message;
+    }
+
+    private static String newStudentPayment(RegistrationResponse result) {
+        if (result.paymentMethod() == null) {
+            return "Nothing to pay (free class)";
+        }
+        return result.paymentMethod() == PaymentMethod.ZELLE
+                ? "Zelle (see the Zelle payment email)"
+                : "In person (see the in-person registration email)";
     }
 
     /** To the studio: someone registered and will pay in person; everything they picked and what to collect. */

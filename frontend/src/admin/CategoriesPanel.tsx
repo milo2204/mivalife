@@ -74,7 +74,7 @@ export default function CategoriesPanel({ onError }: CategoriesPanelProps) {
 
       {categories && categories.length === 0 && <p className="muted">No categories yet.</p>}
       {categories && categories.length > 0 && (
-        <table className="slot-table category-table">
+        <table className="slot-table category-table stack-table">
           <thead>
             <tr>
               <th>Order</th>
@@ -98,8 +98,8 @@ export default function CategoriesPanel({ onError }: CategoriesPanelProps) {
                 </tr>
               ) : (
                 <tr key={c.id}>
-                  <td>{c.sortOrder}</td>
-                  <td>
+                  <td data-label="Order">{c.sortOrder}</td>
+                  <td className="stack-table__title">
                     <strong>{c.name}</strong>
                     {c.nameEs && (
                       <div className="muted" lang="es">
@@ -107,10 +107,10 @@ export default function CategoriesPanel({ onError }: CategoriesPanelProps) {
                       </div>
                     )}
                   </td>
-                  <td>
+                  <td data-label="Web id">
                     <code>{c.slug}</code>
                   </td>
-                  <td>
+                  <td data-label="Classes">
                     {c.classes.length === 0 ? <span className="muted">None</span> : c.classes.join(", ")}
                   </td>
                   <td className="category-table__actions">

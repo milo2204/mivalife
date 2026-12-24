@@ -246,6 +246,34 @@ class RegistrationMailerTest {
     }
 
     @Test
+    void aNewStudentAlsoEmailsTheStudioEvenForAFreeClass() throws Exception {
+        RegistrationResponse free = result(null);
+        RegistrationResponse firstTime = new RegistrationResponse(free.status(), free.className(), free.dates(),
+                free.total(), null, false, true);
+
+        mailer.registered(firstTime, ana, null);
+        verify(sender, times(2)).send(any(MimeMessage.class));
+
+        MimeMessage mail = mailer.studioNewStudentMessage(sender, firstTime, ana);
+        assertThat(mail.getAllRecipients()).extracting(a -> ((InternetAddress) a).getAddress())
+                .containsExactly("info@miva-life.com");
+        assertThat(((InternetAddress) mail.getReplyTo()[0]).getAddress()).isEqualTo("ana@example.com");
+        assertThat(mail.getSubject()).isEqualTo("New student: Ana Lopez, Bachata and Ballet");
+        assertThat(text(mail)).contains("registered for the first time", "Ana Lopez", "ana@example.com",
+                "407-555-0100", "Nothing to pay (free class)", "Bachata (5 classes)", "TOTAL");
+        assertThat(part(mail, "text/plain")).endsWith(CancellationPolicy.TEXT);
+    }
+
+    @Test
+    void aNewStudentPayingByZelleGetsBothStudioEmails() {
+        RegistrationResponse zelle = result(PaymentMethod.ZELLE);
+        mailer.registered(new RegistrationResponse(zelle.status(), zelle.className(), zelle.dates(), zelle.total(),
+                PaymentMethod.ZELLE, true, true), ana, receipt);
+
+        verify(sender, times(3)).send(any(MimeMessage.class));
+    }
+
+    @Test
     void freeClassesOnlyEmailTheStudent() {
         mailer.registered(result(null), ana, null);
 

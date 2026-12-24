@@ -411,7 +411,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
 
       {shown.length > 0 && (
         <div className="students__table-wrap">
-          <table className="students">
+          <table className="students stack-table">
             <thead>
               <tr>
                 <th scope="col">Student</th>
@@ -432,12 +432,12 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                 return (
                   <Fragment key={s.id}>
                     <tr>
-                      <th scope="row">{s.name}</th>
-                      <td>
+                      <th scope="row" className="stack-table__title">{s.name}</th>
+                      <td data-label="Contact" className="stack-table__wrap">
                         <a href={`mailto:${s.email}`}>{s.email}</a>
                         {s.phone && <div className="muted">{s.phone}</div>}
                       </td>
-                      <td>
+                      <td data-label="Payment">
                         {s.paymentMethods.length === 0
                           ? "Free"
                           : s.paymentMethods.map((m) => (
@@ -446,11 +446,11 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                               </span>
                             ))}
                       </td>
-                      <td className="num">{classes}</td>
-                      <td className="num">{total === null ? "To be confirmed" : money(total)}</td>
-                      <td>{shortInstant(s.lastBookedAt)}</td>
-                      <td className={toPay.length === 0 ? "muted" : undefined}>{checkSummary(toPay)}</td>
-                      <td className="students__actions">
+                      <td className="num" data-label="Classes">{classes}</td>
+                      <td className="num" data-label="Total">{total === null ? "To be confirmed" : money(total)}</td>
+                      <td data-label="Last registered">{shortInstant(s.lastBookedAt)}</td>
+                      <td className={toPay.length === 0 ? "muted" : undefined} data-label="Payment check">{checkSummary(toPay)}</td>
+                      <td className="students__actions stack-table__actions">
                         <button
                           type="button"
                           className="btn btn--ghost btn--small"
@@ -477,7 +477,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                     {open.has(s.id) && (
                       <tr className="students__dates">
                         <td colSpan={columns}>
-                          <table>
+                          <table className="stack-table">
                             <thead>
                               <tr>
                                 <th scope="col">Class</th>
@@ -519,11 +519,11 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                       allCancelled ? "booking--cancelled" : allPast ? "booking--past" : undefined
                                     }
                                   >
-                                    <td>
+                                    <td className="stack-table__title">
                                       {line.className}
                                       {line.bundle && <span className="bundle-tag">4-class bundle</span>}
                                     </td>
-                                    <td>
+                                    <td data-label={line.bundle ? "Dates" : "Date"}>
                                       {line.bundle ? (
                                         <ul className="bundle-dates">
                                           {line.bookings.map((b) => (
@@ -542,8 +542,8 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                         </>
                                       )}
                                     </td>
-                                    <td>{paymentText(first.paymentMethod)}</td>
-                                    <td className="num">
+                                    <td data-label="Payment">{paymentText(first.paymentMethod)}</td>
+                                    <td className="num" data-label="Price">
                                       {linePrice(line)}
                                       {line.bundle && first.price !== null && (
                                         <div className="muted bundle-each">
@@ -554,7 +554,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                     {canMarkPayments ? (
                                       line.toPay.length > 0 ? (
                                         <>
-                                          <td className="check">
+                                          <td className="check" data-label="Paid">
                                             <input
                                               type="checkbox"
                                               aria-label={`${label}: paid`}
@@ -563,7 +563,7 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                               onChange={(e) => changePayment(s, line, "VERIFIED", e.target.checked)}
                                             />
                                           </td>
-                                          <td className="check">
+                                          <td className="check" data-label="Not paid">
                                             <input
                                               type="checkbox"
                                               aria-label={`${label}: not paid`}
@@ -576,12 +576,12 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                           </td>
                                         </>
                                       ) : (
-                                        <td colSpan={2} className="check muted">
+                                        <td colSpan={2} className="check muted" data-label="Payment check">
                                           Nothing to pay
                                         </td>
                                       )
                                     ) : (
-                                      <td>
+                                      <td data-label="Payment check">
                                         {line.toPay.length > 0 ? (
                                           <span
                                             className={`check-tag check-tag--${(check ?? "PENDING").toLowerCase()}`}
@@ -593,10 +593,10 @@ export default function StudentsPanel({ canMarkPayments, canDelete, onError }: S
                                         )}
                                       </td>
                                     )}
-                                    <td>{lineBookingStatus(line)}</td>
-                                    <td>{shortInstant(first.bookedAt)}</td>
+                                    <td data-label="Status">{lineBookingStatus(line)}</td>
+                                    <td data-label="Registered">{shortInstant(first.bookedAt)}</td>
                                     {canDelete && (
-                                      <td>
+                                      <td className="stack-table__actions">
                                         <button
                                           type="button"
                                           className="slot-table__remove"

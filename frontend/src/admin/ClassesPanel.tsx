@@ -216,7 +216,7 @@ export default function ClassesPanel({ canEditTimes, onError }: ClassesPanelProp
             {activeSlots.length === 0 ? (
               <p className="muted">No weekly times yet: students can't book this class.</p>
             ) : (
-              <table className="slot-table">
+              <table className="slot-table stack-table">
                 <thead>
                   <tr>
                     <th>Day</th>
@@ -231,17 +231,17 @@ export default function ClassesPanel({ canEditTimes, onError }: ClassesPanelProp
                 <tbody>
                   {activeSlots.map((s) => (
                     <tr key={s.id}>
-                      <td>{dayName(s.dayOfWeek)}</td>
-                      <td>{time12(s.startTime)}</td>
-                      <td>{s.instructorName ?? <span className="muted">Not set</span>}</td>
-                      <td>{s.durationMin ?? c.durationMin}</td>
-                      <td>{s.capacity ?? c.defaultCapacity}</td>
-                      <td>
+                      <td data-label="Day">{dayName(s.dayOfWeek)}</td>
+                      <td data-label="Time">{time12(s.startTime)}</td>
+                      <td data-label="Instructor">{s.instructorName ?? <span className="muted">Not set</span>}</td>
+                      <td data-label="Minutes">{s.durationMin ?? c.durationMin}</td>
+                      <td data-label="Spots">{s.capacity ?? c.defaultCapacity}</td>
+                      <td data-label="Runs">
                         from {shortDay(s.validFrom)}
                         {s.validUntil ? ` to ${shortDay(s.validUntil)}` : ""}
                       </td>
                       {canEditTimes && (
-                        <td>
+                        <td className="stack-table__actions">
                           <button type="button" className="slot-table__remove" onClick={() => remove(c, s)}>
                             Remove
                           </button>

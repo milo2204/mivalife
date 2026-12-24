@@ -152,7 +152,7 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
         )}
 
         {ready && (
-          <table className="slot-table category-table users-table">
+          <table className="slot-table category-table users-table stack-table">
             <thead>
               <tr>
                 <th>Name</th>
@@ -183,22 +183,22 @@ export default function UsersPanel({ me, onError }: UsersPanelProps) {
                   </tr>
                 ) : (
                   <tr key={u.id} className={u.enabled ? undefined : "users-table__off"}>
-                    <td>
+                    <td className="stack-table__title">
                       <strong>
                         {u.firstName} {u.lastName}
                       </strong>
                       {isMe && <span className="users-table__tag">You</span>}
                       {!u.enabled && <span className="users-table__tag users-table__tag--off">Disabled</span>}
                     </td>
-                    <td>{u.email}</td>
-                    <td>
+                    <td data-label="Email" className="stack-table__wrap">{u.email}</td>
+                    <td data-label="Type">
                       {typeLabel(u.type)}
                       {u.type === "INSTRUCTOR" && u.instructorName && (
                         <div className="muted">{u.instructorName}</div>
                       )}
                     </td>
-                    <td>{u.roleName}</td>
-                    <td>{u.lastLoginAt ? shortInstant(u.lastLoginAt) : <span className="muted">Never</span>}</td>
+                    <td data-label="Role">{u.roleName}</td>
+                    <td data-label="Last sign-in">{u.lastLoginAt ? shortInstant(u.lastLoginAt) : <span className="muted">Never</span>}</td>
                     <td className="category-table__actions">
                       <button
                         type="button"

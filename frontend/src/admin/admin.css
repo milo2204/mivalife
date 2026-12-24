@@ -341,10 +341,6 @@ body {
   .form.admin-form {
     grid-template-columns: 1fr;
   }
-  .slot-table {
-    display: block;
-    overflow-x: auto;
-  }
 }
 
 /* ---------- Pages: "Classes & months" and "Registered students" (admins only) ---------- */
@@ -1082,4 +1078,347 @@ body {
   align-items: center;
   padding-inline: 12px;
   font-size: 0.85rem;
+}
+
+/* ================================================================
+   Responsive: phones, tablets, touch screens
+   ================================================================ */
+
+/* Tabs: one line that scrolls sideways when they don't fit (the open tab is scrolled into view) */
+.admin-nav__inner {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.admin-nav__inner::-webkit-scrollbar {
+  display: none;
+}
+.admin-nav a {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* Long words (emails, web ids) never push a card wider than the screen */
+.admin-card,
+.admin-form,
+.modal {
+  overflow-wrap: anywhere;
+}
+.admin-class__actions,
+.category-table__actions {
+  flex-wrap: wrap;
+}
+
+/* Tablets */
+@media (max-width: 1024px) {
+  .admin-main {
+    width: min(1120px, 100% - 32px);
+    gap: 22px;
+  }
+  .admin-header__inner,
+  .admin-nav__inner {
+    width: min(1120px, 100% - 32px);
+  }
+}
+
+/* Phones */
+@media (max-width: 760px) {
+  /* The header scrolls away so it doesn't take up the small screen */
+  .admin-header {
+    position: static;
+  }
+  .admin-header__inner {
+    padding: 10px 0;
+  }
+  .admin-header__user {
+    width: 100%;
+    gap: 8px;
+  }
+  .admin-header__user > span {
+    flex-basis: 100%;
+    font-size: 0.85rem;
+  }
+  .admin-header__user .btn {
+    flex: 1;
+    text-align: center;
+  }
+  /* The tabs stay on top instead */
+  .admin-nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .admin-nav__inner {
+    width: 100%;
+    padding-inline: 8px;
+  }
+  .admin-nav a {
+    padding: 12px 10px 10px;
+    font-size: 0.92rem;
+  }
+
+  .admin-main,
+  .admin-header__inner {
+    width: calc(100% - 24px);
+  }
+  .admin-main {
+    gap: 16px;
+    margin: 16px auto 40px;
+  }
+  .admin-card {
+    padding: 18px 14px;
+  }
+  .admin-card__head {
+    gap: 12px;
+  }
+  .admin-card__head h2 {
+    font-size: 1.4rem;
+  }
+  .admin-card__head > .btn,
+  .admin-card__head > div > .btn {
+    width: 100%;
+    text-align: center;
+  }
+  .admin-form {
+    padding: 12px;
+  }
+  .admin-form__actions {
+    flex-wrap: wrap;
+  }
+  .admin-form__actions .btn {
+    flex: 1 1 140px;
+    text-align: center;
+  }
+  .admin-class--new {
+    padding: 12px;
+  }
+  .admin-class h3 {
+    font-size: 1.15rem;
+  }
+  .admin-spanish {
+    padding: 10px;
+  }
+  .months {
+    grid-template-columns: 1fr;
+  }
+
+  /* Registered students' filters: each a full row, two small ones side by side */
+  .students__filters {
+    gap: 10px;
+  }
+  .students__search {
+    flex-basis: 100%;
+  }
+  .students__field {
+    flex: 1 1 140px;
+  }
+  .students__field select,
+  .students__field input {
+    width: 100%;
+  }
+  .students__clear {
+    flex-basis: 100%;
+  }
+  .students__table-wrap {
+    overflow: visible;
+  }
+
+  /* Modals: nearly the whole screen */
+  .modal,
+  .modal--alert {
+    width: calc(100% - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .modal__panel {
+    padding: 22px 16px 18px;
+  }
+  .modal__actions .btn {
+    flex: 1 1 140px;
+    text-align: center;
+  }
+  .payment-confirm__details > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  /* The editor's toolbar: bigger buttons, the palette stays on the screen */
+  .rich-text__group {
+    padding-right: 4px;
+  }
+  .rich-text__palette {
+    flex-wrap: wrap;
+    max-width: calc(100vw - 60px);
+  }
+  .rich-text__area {
+    padding: 14px;
+  }
+  .class-photo__preview {
+    width: 100%;
+    max-width: 320px;
+  }
+
+  /* ---------- Tables become one card per row ----------
+     Each cell shows its column's name (data-label) on the left; the row's title cell
+     (stack-table__title) goes on top and its buttons (stack-table__actions) at the bottom. */
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr,
+  .stack-table th,
+  .stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .stack-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .stack-table tbody > tr {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(128, 128, 128, 0.3);
+    border-radius: 10px;
+    background: var(--white);
+  }
+  .stack-table tbody > tr > th,
+  .stack-table tbody > tr > td {
+    position: relative;
+    padding: 5px 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+  .stack-table td[data-label] {
+    min-height: 1.9em;
+    padding-left: 8.5em;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 8em;
+    color: var(--olive-dark);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.6;
+    text-transform: uppercase;
+  }
+  .stack-table .num,
+  .stack-table .check {
+    text-align: left;
+    white-space: normal;
+  }
+  .stack-table__title {
+    padding-bottom: 8px !important;
+    font-size: 1.05rem;
+  }
+  .stack-table__wrap {
+    overflow-wrap: anywhere;
+  }
+  .stack-table__actions,
+  .stack-table .category-table__actions {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 10px !important;
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+    white-space: normal;
+  }
+  .stack-table__actions:empty,
+  .stack-table .category-table__actions:empty {
+    display: none !important;
+  }
+  .stack-table__actions .btn,
+  .stack-table .category-table__actions .btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+  .students__actions .btn + .btn {
+    margin-left: 0;
+  }
+  .stack-table .roles-table__permissions {
+    display: flex;
+  }
+  /* A row being edited: the form fills the card */
+  .stack-table td[colspan]:not([data-label]) {
+    padding: 0;
+  }
+  .stack-table tbody > tr:not(.students__dates):has(> td[colspan]:not([data-label])) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* A student's classes, opened under their card */
+  .students tbody > tr.students__dates {
+    margin-top: -6px;
+    padding: 8px;
+    border-style: dashed;
+    background: rgba(120, 131, 30, 0.05);
+  }
+  .students__dates > td {
+    padding: 0 !important;
+    background: none;
+  }
+  .students__dates .stack-table tbody > tr {
+    margin-bottom: 8px;
+  }
+  .students__dates .stack-table tbody > tr:last-child {
+    margin-bottom: 0;
+  }
+  .students .check input {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+  .stack-table td[data-label] {
+    padding-left: 0;
+    padding-top: 1.5em;
+  }
+  .stack-table td[data-label]::before {
+    width: auto;
+  }
+}
+
+/* Touch screens: fingers need bigger targets */
+@media (pointer: coarse) {
+  .btn--small {
+    min-height: 40px;
+    padding-block: 0.55em;
+  }
+  .slot-table__remove {
+    min-height: 40px;
+    padding: 0 6px;
+  }
+  .rich-text__btn {
+    min-width: 40px;
+    height: 40px;
+  }
+  .rich-text__swatch {
+    width: 34px;
+    height: 34px;
+  }
+  .students .check input,
+  .admin-form input[type="checkbox"],
+  .admin-form input[type="radio"] {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Large screens: a little more room for the wide tables */
+@media (min-width: 1440px) {
+  .admin-main,
+  .admin-header__inner,
+  .admin-nav__inner {
+    width: min(1280px, 100% - 64px);
+  }
 }

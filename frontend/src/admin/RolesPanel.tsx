@@ -69,7 +69,7 @@ export default function RolesPanel({ roles, options, onChanged, onError }: Roles
         </div>
       )}
 
-      <table className="slot-table category-table roles-table">
+      <table className="slot-table category-table roles-table stack-table">
         <thead>
           <tr>
             <th>Role</th>
@@ -95,13 +95,13 @@ export default function RolesPanel({ roles, options, onChanged, onError }: Roles
               </tr>
             ) : (
               <tr key={r.id}>
-                <td>
+                <td className="stack-table__title">
                   <strong>{r.name}</strong>
                   {r.builtIn && <span className="users-table__tag">Built in</span>}
                   {r.description && <div className="muted">{r.description}</div>}
                 </td>
-                <td>{r.parentName ?? <span className="muted">None</span>}</td>
-                <td className="roles-table__permissions">
+                <td data-label="Inherits">{r.parentName ?? <span className="muted">None</span>}</td>
+                <td className="roles-table__permissions" data-label="May do">
                   {r.allPermissions.length === 0 ? (
                     <span className="muted">Nothing yet</span>
                   ) : (
@@ -112,7 +112,7 @@ export default function RolesPanel({ roles, options, onChanged, onError }: Roles
                     ))
                   )}
                 </td>
-                <td>{r.users}</td>
+                <td data-label="Users">{r.users}</td>
                 <td className="category-table__actions">
                   {!r.builtIn && (
                     <>
